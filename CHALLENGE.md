@@ -1,0 +1,618 @@
+# Challenge 29f123c
+
+## 技術規範
+
+- 不限制使用框架與 CSS
+- 完整專案原始碼、GitHub 連結、`README.md`
+- 假資料請模擬真實 API 使用情境
+
+---
+
+## Challenge 一：商品管理系統架構設計與實作
+
+> 此 Challenge 需要 UI 畫面進行操作。
+
+### 功能需求
+
+#### 1. 商品列表
+
+- 表格顯示商品（圖片、名稱、分類、價格、庫存、狀態）
+- 分頁（每頁 10／20／50 筆可選）
+- 搜尋商品名稱（即時搜尋）
+- 篩選：分類、價格區間、庫存狀態
+- 排序：價格、庫存、銷量
+- 批次上架／下架／刪除
+
+#### 2. 編輯商品
+
+- 載入現有資料
+- 修改並儲存
+
+#### 3. 刪除商品
+
+- 確認對話框
+- 刪除後更新列表
+
+### 資料格式
+
+```ts
+// mockData.ts
+export const categories: Category[] = [
+  { id: 1, name: "3C電子" },
+  { id: 2, name: "服飾配件" },
+  { id: 3, name: "居家生活" },
+  { id: 4, name: "美妝保養" },
+  { id: 5, name: "運動戶外" },
+  { id: 6, name: "書籍文具" },
+];
+
+export const products: Product[] = [
+  {
+    id: 1,
+    name: "iPhone 15 Pro",
+    description: "Apple 最新旗艦手機，搭載 A17 Pro 晶片",
+    price: 35900,
+    compareAtPrice: 39900,
+    category: { id: 1, name: "3C電子" },
+    images: ["https://picsum.photos/seed/iphone15/400/400"],
+    stock: 15,
+    lowStockThreshold: 10,
+    sales: 230,
+    status: "active",
+    createdAt: "2024-10-01T10:00:00Z",
+    updatedAt: "2024-11-10T15:30:00Z",
+  },
+  {
+    id: 2,
+    name: "AirPods Pro",
+    description: "主動降噪無線耳機，支援空間音訊",
+    price: 7490,
+    category: { id: 1, name: "3C電子" },
+    images: ["https://picsum.photos/seed/airpods/400/400"],
+    stock: 45,
+    lowStockThreshold: 20,
+    sales: 450,
+    status: "active",
+    createdAt: "2024-09-15T10:00:00Z",
+    updatedAt: "2024-11-09T12:00:00Z",
+  },
+  {
+    id: 3,
+    name: 'MacBook Pro 14"',
+    description: "M3 Pro 晶片，18GB 記憶體，512GB SSD",
+    price: 69900,
+    compareAtPrice: 74900,
+    category: { id: 1, name: "3C電子" },
+    images: ["https://picsum.photos/seed/macbook/400/400"],
+    stock: 8,
+    lowStockThreshold: 5,
+    sales: 125,
+    status: "active",
+    createdAt: "2024-08-20T10:00:00Z",
+    updatedAt: "2024-11-08T09:15:00Z",
+  },
+  {
+    id: 4,
+    name: "Nike Air Max 270",
+    description: "經典氣墊運動鞋，舒適透氣",
+    price: 4200,
+    compareAtPrice: 5500,
+    category: { id: 5, name: "運動戶外" },
+    images: ["https://picsum.photos/seed/nike270/400/400"],
+    stock: 0,
+    lowStockThreshold: 10,
+    sales: 380,
+    status: "inactive",
+    createdAt: "2024-07-10T10:00:00Z",
+    updatedAt: "2024-11-05T14:20:00Z",
+  },
+  {
+    id: 5,
+    name: "Adidas 運動外套",
+    description: "防風防潑水運動外套，多色可選",
+    price: 2890,
+    category: { id: 2, name: "服飾配件" },
+    images: ["https://picsum.photos/seed/adidas/400/400"],
+    stock: 55,
+    lowStockThreshold: 15,
+    sales: 200,
+    status: "active",
+    createdAt: "2024-09-01T10:00:00Z",
+    updatedAt: "2024-11-07T11:00:00Z",
+  },
+  {
+    id: 6,
+    name: "Sony WH-1000XM5",
+    description: "旗艦降噪耳機，30小時續航",
+    price: 11900,
+    category: { id: 1, name: "3C電子" },
+    images: ["https://picsum.photos/seed/sony/400/400"],
+    stock: 22,
+    lowStockThreshold: 10,
+    sales: 156,
+    status: "active",
+    createdAt: "2024-06-15T10:00:00Z",
+    updatedAt: "2024-11-06T16:45:00Z",
+  },
+  {
+    id: 7,
+    name: "Dyson 吹風機",
+    description: "智能溫控，快速乾髮不傷髮",
+    price: 13900,
+    compareAtPrice: 15900,
+    category: { id: 4, name: "美妝保養" },
+    images: ["https://picsum.photos/seed/dyson/400/400"],
+    stock: 12,
+    lowStockThreshold: 8,
+    sales: 98,
+    status: "active",
+    createdAt: "2024-08-05T10:00:00Z",
+    updatedAt: "2024-11-04T13:30:00Z",
+  },
+  {
+    id: 8,
+    name: "北歐風餐桌",
+    description: "實木材質，簡約設計，可容納 4-6 人",
+    price: 8900,
+    category: { id: 3, name: "居家生活" },
+    images: ["https://picsum.photos/seed/table/400/400"],
+    stock: 5,
+    lowStockThreshold: 3,
+    sales: 45,
+    status: "active",
+    createdAt: "2024-07-20T10:00:00Z",
+    updatedAt: "2024-11-03T10:00:00Z",
+  },
+  {
+    id: 9,
+    name: "Kindle Paperwhite",
+    description: "6.8 吋電子書閱讀器，防水設計",
+    price: 4290,
+    category: { id: 6, name: "書籍文具" },
+    images: ["https://picsum.photos/seed/kindle/400/400"],
+    stock: 33,
+    lowStockThreshold: 15,
+    sales: 267,
+    status: "active",
+    createdAt: "2024-09-10T10:00:00Z",
+    updatedAt: "2024-11-02T14:15:00Z",
+  },
+  {
+    id: 10,
+    name: "瑜珈墊",
+    description: "加厚防滑瑜珈墊，附收納袋",
+    price: 890,
+    compareAtPrice: 1200,
+    category: { id: 5, name: "運動戶外" },
+    images: ["https://picsum.photos/seed/yogamat/400/400"],
+    stock: 120,
+    lowStockThreshold: 30,
+    sales: 560,
+    status: "active",
+    createdAt: "2024-05-15T10:00:00Z",
+    updatedAt: "2024-11-01T09:00:00Z",
+  },
+  {
+    id: 11,
+    name: "iPad Air",
+    description: "M1 晶片，10.9 吋 Liquid Retina 顯示器",
+    price: 19900,
+    category: { id: 1, name: "3C電子" },
+    images: ["https://picsum.photos/seed/ipadair/400/400"],
+    stock: 18,
+    lowStockThreshold: 10,
+    sales: 178,
+    status: "active",
+    createdAt: "2024-08-25T10:00:00Z",
+    updatedAt: "2024-10-31T16:20:00Z",
+  },
+  {
+    id: 12,
+    name: "Levi's 501 牛仔褲",
+    description: "經典直筒牛仔褲，多尺寸可選",
+    price: 2490,
+    category: { id: 2, name: "服飾配件" },
+    images: ["https://picsum.photos/seed/levis/400/400"],
+    stock: 67,
+    lowStockThreshold: 20,
+    sales: 345,
+    status: "active",
+    createdAt: "2024-06-01T10:00:00Z",
+    updatedAt: "2024-10-30T11:30:00Z",
+  },
+  {
+    id: 13,
+    name: "Nespresso 咖啡機",
+    description: "膠囊咖啡機，19 bar 壓力萃取",
+    price: 5900,
+    category: { id: 3, name: "居家生活" },
+    images: ["https://picsum.photos/seed/nespresso/400/400"],
+    stock: 25,
+    lowStockThreshold: 10,
+    sales: 112,
+    status: "active",
+    createdAt: "2024-07-05T10:00:00Z",
+    updatedAt: "2024-10-29T15:00:00Z",
+  },
+  {
+    id: 14,
+    name: "SK-II 青春露",
+    description: "經典保養精華液，230ml",
+    price: 6380,
+    compareAtPrice: 7200,
+    category: { id: 4, name: "美妝保養" },
+    images: ["https://picsum.photos/seed/skii/400/400"],
+    stock: 8,
+    lowStockThreshold: 5,
+    sales: 89,
+    status: "active",
+    createdAt: "2024-08-15T10:00:00Z",
+    updatedAt: "2024-10-28T13:45:00Z",
+  },
+  {
+    id: 15,
+    name: "Switch OLED",
+    description: "Nintendo Switch OLED 遊戲主機",
+    price: 10780,
+    category: { id: 1, name: "3C電子" },
+    images: ["https://picsum.photos/seed/switch/400/400"],
+    stock: 14,
+    lowStockThreshold: 8,
+    sales: 223,
+    status: "active",
+    createdAt: "2024-09-20T10:00:00Z",
+    updatedAt: "2024-10-27T10:30:00Z",
+  },
+  {
+    id: 16,
+    name: "登山背包 40L",
+    description: "專業登山背包，防水透氣",
+    price: 3200,
+    category: { id: 5, name: "運動戶外" },
+    images: ["https://picsum.photos/seed/backpack/400/400"],
+    stock: 31,
+    lowStockThreshold: 15,
+    sales: 134,
+    status: "active",
+    createdAt: "2024-06-10T10:00:00Z",
+    updatedAt: "2024-10-26T14:00:00Z",
+  },
+  {
+    id: 17,
+    name: "Moleskine 筆記本",
+    description: "經典硬殼筆記本，橫線，Large",
+    price: 620,
+    category: { id: 6, name: "書籍文具" },
+    images: ["https://picsum.photos/seed/moleskine/400/400"],
+    stock: 88,
+    lowStockThreshold: 30,
+    sales: 456,
+    status: "active",
+    createdAt: "2024-05-20T10:00:00Z",
+    updatedAt: "2024-10-25T09:15:00Z",
+  },
+  {
+    id: 18,
+    name: "Ray-Ban 太陽眼鏡",
+    description: "經典飛行員款太陽眼鏡",
+    price: 4800,
+    compareAtPrice: 5500,
+    category: { id: 2, name: "服飾配件" },
+    images: ["https://picsum.photos/seed/rayban/400/400"],
+    stock: 23,
+    lowStockThreshold: 10,
+    sales: 167,
+    status: "active",
+    createdAt: "2024-07-15T10:00:00Z",
+    updatedAt: "2024-10-24T16:30:00Z",
+  },
+  {
+    id: 19,
+    name: "IKEA 書架",
+    description: "五層書架，白色，可調整層板高度",
+    price: 1990,
+    category: { id: 3, name: "居家生活" },
+    images: ["https://picsum.photos/seed/bookshelf/400/400"],
+    stock: 42,
+    lowStockThreshold: 10,
+    sales: 201,
+    status: "active",
+    createdAt: "2024-06-25T10:00:00Z",
+    updatedAt: "2024-10-23T11:00:00Z",
+  },
+  {
+    id: 20,
+    name: "Philips 空氣清淨機",
+    description: "HEPA 濾網，適用 15 坪空間",
+    price: 8900,
+    category: { id: 3, name: "居家生活" },
+    images: ["https://picsum.photos/seed/airpurifier/400/400"],
+    stock: 16,
+    lowStockThreshold: 8,
+    sales: 94,
+    status: "active",
+    createdAt: "2024-08-10T10:00:00Z",
+    updatedAt: "2024-10-22T15:20:00Z",
+  },
+  {
+    id: 21,
+    name: "GoPro Hero 12",
+    description: "運動攝影機，5.3K 錄影，防水",
+    price: 16900,
+    category: { id: 1, name: "3C電子" },
+    images: ["https://picsum.photos/seed/gopro/400/400"],
+    stock: 11,
+    lowStockThreshold: 5,
+    sales: 76,
+    status: "active",
+    createdAt: "2024-09-05T10:00:00Z",
+    updatedAt: "2024-10-21T12:40:00Z",
+  },
+  {
+    id: 22,
+    name: "Under Armour 運動T恤",
+    description: "吸濕排汗運動上衣",
+    price: 1290,
+    category: { id: 2, name: "服飾配件" },
+    images: ["https://picsum.photos/seed/underarmour/400/400"],
+    stock: 78,
+    lowStockThreshold: 25,
+    sales: 412,
+    status: "active",
+    createdAt: "2024-05-25T10:00:00Z",
+    updatedAt: "2024-10-20T10:00:00Z",
+  },
+  {
+    id: 23,
+    name: "Instant Pot 壓力鍋",
+    description: "多功能電壓力鍋，6L 容量",
+    price: 4590,
+    category: { id: 3, name: "居家生活" },
+    images: ["https://picsum.photos/seed/instantpot/400/400"],
+    stock: 19,
+    lowStockThreshold: 10,
+    sales: 143,
+    status: "active",
+    createdAt: "2024-07-01T10:00:00Z",
+    updatedAt: "2024-10-19T14:30:00Z",
+  },
+  {
+    id: 24,
+    name: "Estée Lauder 小棕瓶",
+    description: "特潤修護精華，50ml",
+    price: 3200,
+    category: { id: 4, name: "美妝保養" },
+    images: ["https://picsum.photos/seed/esteelauder/400/400"],
+    stock: 27,
+    lowStockThreshold: 10,
+    sales: 189,
+    status: "active",
+    createdAt: "2024-06-20T10:00:00Z",
+    updatedAt: "2024-10-18T11:15:00Z",
+  },
+  {
+    id: 25,
+    name: "Wilson 網球拍",
+    description: "專業網球拍，含避震器",
+    price: 5600,
+    compareAtPrice: 6500,
+    category: { id: 5, name: "運動戶外" },
+    images: ["https://picsum.photos/seed/wilson/400/400"],
+    stock: 13,
+    lowStockThreshold: 8,
+    sales: 67,
+    status: "active",
+    createdAt: "2024-08-01T10:00:00Z",
+    updatedAt: "2024-10-17T13:00:00Z",
+  },
+  {
+    id: 26,
+    name: "Wacom 繪圖板",
+    description: "專業繪圖板，支援 8192 階壓感",
+    price: 12900,
+    category: { id: 1, name: "3C電子" },
+    images: ["https://picsum.photos/seed/wacom/400/400"],
+    stock: 9,
+    lowStockThreshold: 5,
+    sales: 54,
+    status: "active",
+    createdAt: "2024-09-15T10:00:00Z",
+    updatedAt: "2024-10-16T15:45:00Z",
+  },
+  {
+    id: 27,
+    name: "哈利波特全集",
+    description: "哈利波特系列小說，繁體中文版，共 7 冊",
+    price: 2100,
+    category: { id: 6, name: "書籍文具" },
+    images: ["https://picsum.photos/seed/harrypotter/400/400"],
+    stock: 45,
+    lowStockThreshold: 15,
+    sales: 298,
+    status: "active",
+    createdAt: "2024-05-10T10:00:00Z",
+    updatedAt: "2024-10-15T09:30:00Z",
+  },
+  {
+    id: 28,
+    name: "Timberland 登山靴",
+    description: "防水登山靴，黃靴經典款",
+    price: 6200,
+    category: { id: 5, name: "運動戶外" },
+    images: ["https://picsum.photos/seed/timberland/400/400"],
+    stock: 21,
+    lowStockThreshold: 10,
+    sales: 145,
+    status: "active",
+    createdAt: "2024-06-30T10:00:00Z",
+    updatedAt: "2024-10-14T12:00:00Z",
+  },
+  {
+    id: 29,
+    name: "Samsonite 行李箱",
+    description: "29 吋硬殼行李箱，TSA 海關鎖",
+    price: 7900,
+    compareAtPrice: 9900,
+    category: { id: 2, name: "服飾配件" },
+    images: ["https://picsum.photos/seed/samsonite/400/400"],
+    stock: 14,
+    lowStockThreshold: 8,
+    sales: 112,
+    status: "active",
+    createdAt: "2024-07-25T10:00:00Z",
+    updatedAt: "2024-10-13T16:00:00Z",
+  },
+  {
+    id: 30,
+    name: "Herman Miller 人體工學椅",
+    description: "經典 Aeron 辦公椅，12 年保固",
+    price: 42000,
+    category: { id: 3, name: "居家生活" },
+    images: ["https://picsum.photos/seed/hermanmiller/400/400"],
+    stock: 3,
+    lowStockThreshold: 2,
+    sales: 28,
+    status: "active",
+    createdAt: "2024-08-20T10:00:00Z",
+    updatedAt: "2024-10-12T10:30:00Z",
+  },
+];
+```
+
+---
+
+## Challenge 二：購物車折扣計算系統
+
+> 此 Challenge 只需邏輯，無需 UI 畫面。
+
+### 功能需求
+
+#### 第一部分：基本實作
+
+1. 計算購物車的原始總金額
+2. 根據折扣規則計算最終金額
+3. 顯示折扣明細（哪些商品套用了哪種折扣）
+
+#### 第二部分：擴展思考
+
+4. 如果要新增「同品項第二件半價」的規則，你會如何設計？
+5. 說明你的程式碼如何方便未來新增其他折扣規則
+
+### 折扣規則（優先順序由高到低）
+
+1. **滿額折扣**：消費滿 10,000 元，整筆訂單打 9 折
+2. **分類折扣**：
+   - `electronics` 類別：買 2 件以上，該類別商品打 85 折
+   - `clothing` 類別：買 3 件以上，該類別商品打 8 折
+   - `books` 類別：買 5 件以上，該類別商品打 7 折
+3. **折扣不可疊加**：每個商品只能套用一種折扣（選擇最優惠的）
+
+### 資料格式
+
+```ts
+// 商品定義
+interface Product {
+  id: number;
+  name: string;
+  price: number;
+  category: "electronics" | "clothing" | "books";
+}
+
+// 購物車項目
+interface CartItem {
+  productId: number;
+  quantity: number;
+}
+
+// 折扣明細
+interface DiscountDetail {
+  productId: number;
+  productName: string;
+  quantity: number;
+  originalPrice: number; // 單價
+  originalSubtotal: number; // 小計（單價 × 數量）
+  discountType: "full_amount" | "category" | "none";
+  discountRate: number; // 折扣率（0.9 表示 9 折）
+  finalPrice: number; // 折扣後單價
+  finalSubtotal: number; // 折扣後小計
+  saved: number; // 省下的金額
+}
+
+// 計算結果
+interface CalculationResult {
+  originalTotal: number;
+  finalTotal: number;
+  totalSaved: number;
+  appliedDiscount: "full_amount" | "category" | "mixed" | "none";
+  discounts: DiscountDetail[];
+}
+```
+
+### 測試資料
+
+> 原 PDF 第 13 頁的前兩筆商品資料右側被裁切；以下依同一段程式碼的結構補齊行尾。
+
+```ts
+const products: Product[] = [
+  { id: 1, name: "iPhone", price: 30000, category: "electronics" },
+  { id: 2, name: "AirPods", price: 5000, category: "electronics" },
+  { id: 3, name: "T-shirt", price: 500, category: "clothing" },
+  { id: 4, name: "Jeans", price: 1500, category: "clothing" },
+  { id: 5, name: "Book", price: 350, category: "books" },
+];
+
+// example 1:
+const cart1: CartItem[] = [
+  { productId: 1, quantity: 1 },
+  { productId: 2, quantity: 2 },
+  { productId: 3, quantity: 3 },
+  { productId: 5, quantity: 2 },
+];
+
+// example 2:
+const cart2: CartItem[] = [
+  { productId: 1, quantity: 1 },
+  { productId: 2, quantity: 1 },
+  { productId: 3, quantity: 3 },
+];
+
+//example 3:
+const cart3: CartItem[] = [{ productId: 1, quantity: 1 }];
+
+//example 4:
+const cart4: CartItem[] = [
+  { productId: 2, quantity: 2 },
+  { productId: 5, quantity: 2 },
+];
+
+//example 5:
+const cart5: CartItem[] = [
+  { productId: 2, quantity: 3 },
+  { productId: 3, quantity: 4 },
+  { productId: 5, quantity: 5 },
+];
+```
+
+### 預期格式
+
+```ts
+// CalculationResult
+{
+  originalTotal: 43200,      // 原始總金額
+  finalTotal: 38880,         // 最終金額
+  totalSaved: 4320,          // 總共省下的金額
+  discounts: [               // 折扣明細
+    {
+      productId: 1,
+      productName: 'iPhone',
+      quantity: 1,
+      originalPrice: 30000,
+      discountType: 'category', // 或 'full_amount' 或 'none'
+      discountRate: 0.85,
+      finalPrice: 25500,
+      saved: 4500
+    },
+    // ...
+  ]
+}
+```

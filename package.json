@@ -1,0 +1,84 @@
+{
+  "name": "challenge-29f123c",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "husky",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "format:staged": "lint-staged",
+    "lint": "oxlint --type-aware --deny-warnings --ignore-pattern src/app/routeTree.gen.ts src tests vite.config.ts vitest.config.ts playwright.config.ts steiger.config.ts",
+    "fsd:check": "steiger ./src --fail-on-warnings",
+    "typecheck": "tsc --noEmit --pretty false",
+    "test": "vitest run --project node",
+    "test:browser": "vitest run --project browser",
+    "test:coverage": "vitest run --project node --coverage",
+    "test:e2e": "playwright test",
+    "check": "pnpm format:check && pnpm lint && pnpm fsd:check && pnpm typecheck && pnpm test && pnpm test:browser",
+    "hook:pre-commit": "pnpm format:staged && pnpm check",
+    "hook:commit-msg": "commitlint --edit",
+    "hook:pre-push": "pnpm test:e2e"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.6.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@hookform/resolvers": "^5.5.3",
+    "@tanstack/react-query": "^5.101.4",
+    "@tanstack/react-router": "^1.170.18",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "dexie": "^4.4.4",
+    "ky": "^2.0.2",
+    "lucide-react": "^1.26.0",
+    "msw": "^2.15.0",
+    "next-themes": "^0.4.6",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-hook-form": "^7.83.0",
+    "shadcn": "^4.14.1",
+    "tailwind-merge": "^3.6.0",
+    "tw-animate-css": "^1.4.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.1",
+    "@commitlint/config-conventional": "^21.2.0",
+    "@feature-sliced/steiger-plugin": "^0.7.0",
+    "@playwright/test": "^1.62.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/router-plugin": "^1.168.23",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.4",
+    "@vitest/browser-playwright": "^4.1.10",
+    "@vitest/coverage-v8": "^4.1.10",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.2.0",
+    "oxfmt": "^0.60.0",
+    "oxlint": "^1.75.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "steiger": "^0.6.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.1.5",
+    "vitest": "^4.1.10",
+    "vitest-browser-react": "^2.2.0"
+  },
+  "lint-staged": {
+    "*": "oxfmt --no-error-on-unmatched-pattern"
+  },
+  "engines": {
+    "node": ">=24.18.0 <25",
+    "pnpm": "11.17.0"
+  },
+  "packageManager": "pnpm@11.17.0",
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
+  }
+}

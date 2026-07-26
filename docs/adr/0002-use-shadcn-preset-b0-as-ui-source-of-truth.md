@@ -1,0 +1,3 @@
+# Use shadcn preset b0 as the UI source of truth
+
+Use official shadcn preset `b0` with the Base UI base as the source of truth for UI primitives, tokens, configuration, registry modules, and blocks. Primitive behavior and styling are not independently reimplemented. Official primitives remain in `shared/ui`; application-specific composition belongs to the appropriate FSD slice, including the `challenge-shell` widget built from the official sidebar block. Challenge placeholders and route lifecycle surfaces compose the official Empty, Spinner, Button, and Link primitives. Dark mode uses the official `.dark` class contract, pointer cursors are enabled, and RTL support remains disabled.

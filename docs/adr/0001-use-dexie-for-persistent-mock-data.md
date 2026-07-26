@@ -1,0 +1,3 @@
+# Use Dexie for persistent mock data
+
+Use Dexie behind repository interfaces when a Challenge needs to persist MSW-backed mock API data in IndexedDB. Dexie provides typed tables, transactions, schema migrations, and deterministic seed/reset operations without exposing database details to request handlers; `idb` would require more project-specific database infrastructure, while `@msw/data` persists to `localStorage` rather than IndexedDB. A persistence-owning Challenge has an independent database, schema, migrations, and fixtures; Challenges that do not need persistence have no database, and no database is shared across Challenges.

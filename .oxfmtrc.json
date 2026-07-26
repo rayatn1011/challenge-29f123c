@@ -1,0 +1,19 @@
+{
+  "ignorePatterns": [
+    ".agents/**",
+    ".scratch/**",
+    "coverage/**",
+    "dist/**",
+    "docs/**",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CONTEXT.md",
+    "node_modules/**",
+    "playwright-report/**",
+    "public/mockServiceWorker.js",
+    "src/app/routeTree.gen.ts",
+    "test-results/**"
+  ],
+  "sortImports": {},
+  "sortPackageJson": true
+}
