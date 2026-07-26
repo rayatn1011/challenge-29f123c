@@ -1,4 +1,13 @@
 export { ProductManagementPage } from "./ui/product-management-page";
+export {
+  createProductRepository,
+  ProductCategoryNotFoundError,
+  ProductNotFoundError,
+  productRepository,
+  type CreateProductRepositoryOptions,
+  type ProductListResult,
+  type ProductRepository,
+} from "./api/product-repository";
 export { categoryFixtures, productFixtures } from "./model/product-fixtures";
 export { productFormSchema, type ProductFormValues } from "./model/product-form";
 export {

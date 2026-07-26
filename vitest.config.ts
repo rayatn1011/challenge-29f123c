@@ -25,7 +25,7 @@ export default mergeConfig(
             name: "node",
             environment: "node",
             include: ["tests/node/**/*.test.ts"],
-            setupFiles: ["./tests/node/setup-msw.ts"],
+            setupFiles: ["fake-indexeddb/auto", "./tests/node/setup-msw.ts"],
           },
         },
         {
