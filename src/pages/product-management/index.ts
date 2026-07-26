@@ -1,1 +1,26 @@
 export { ProductManagementPage } from "./ui/product-management-page";
+export { categoryFixtures, productFixtures } from "./model/product-fixtures";
+export { productFormSchema, type ProductFormValues } from "./model/product-form";
+export {
+  normalizeProductQuery,
+  productPageSizes,
+  productSorts,
+  queryProducts,
+  sortDirections,
+  type ProductPageSize,
+  type ProductQuery,
+  type ProductQueryResult,
+  type ProductSort,
+  type SortDirection,
+} from "./model/product-query";
+export {
+  getStockStatus,
+  productStatuses,
+  stockStatuses,
+  toProductDto,
+  type Category,
+  type ProductDto,
+  type ProductRecord,
+  type ProductStatus,
+  type StockStatus,
+} from "./model/product";
