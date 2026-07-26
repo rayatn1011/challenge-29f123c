@@ -1,4 +1,5 @@
 export { ProductManagementPage } from "./ui/product-management-page";
+export { createProductApi, productApi, type ProductApi } from "./api/product-api";
 export {
   createProductRepository,
   ProductCategoryNotFoundError,

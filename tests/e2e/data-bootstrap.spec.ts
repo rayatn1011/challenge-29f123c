@@ -60,6 +60,39 @@ test("explicit mock mode starts the browser worker and renders the application",
 
   await expect(page.getByRole("heading", { name: "商品管理" })).toBeVisible();
   await expect.poll(() => hasActiveMockWorker(page)).toBe(true);
+  const productResponse = await page.evaluate(async () => {
+    const response = await fetch("/api/products?pageSize=10");
+    const payload = (await response.json()) as {
+      items: Array<{ id: number; category: { id: number; name: string } }>;
+      total: number;
+    };
+
+    return {
+      status: response.status,
+      firstProduct:
+        payload.items[0] === undefined
+          ? undefined
+          : {
+              id: payload.items[0].id,
+              category: payload.items[0].category,
+            },
+      total: payload.total,
+    };
+  });
+
+  expect(productResponse).toEqual({
+    status: 200,
+    firstProduct: {
+      id: 1,
+      category: { id: 1, name: "3C電子" },
+    },
+    total: 30,
+  });
+  await expect(
+    page.evaluate(async () => {
+      return (await fetch("/api/product-management/reset", { method: "POST" })).status;
+    }),
+  ).resolves.toBe(204);
 });
 
 test("remote mode skips the browser worker while both route shells remain available", async ({

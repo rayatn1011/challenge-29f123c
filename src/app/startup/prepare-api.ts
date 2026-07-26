@@ -36,6 +36,14 @@ function ensureMockRuntimeStorage() {
   }
 }
 
+function isLocalTestRuntime() {
+  return (
+    import.meta.env.DEV ||
+    window.location.hostname === "127.0.0.1" ||
+    window.location.hostname === "localhost"
+  );
+}
+
 export async function prepareApi({ apiMode }: Environment) {
   if (apiMode === "remote") {
     return;
@@ -43,8 +51,16 @@ export async function prepareApi({ apiMode }: Environment) {
 
   // MSW initializes its browser cookie store while this module is loading.
   ensureMockRuntimeStorage();
-  const { worker } = await import("@/shared/mocks");
+  const [{ createProductHandlers }, { worker }] = await Promise.all([
+    import("@/pages/product-management/index.mock"),
+    import("@/shared/mocks"),
+  ]);
 
+  worker.use(
+    ...createProductHandlers({
+      enableReset: isLocalTestRuntime(),
+    }),
+  );
   await worker.start({
     onUnhandledRequest: "error",
   });
