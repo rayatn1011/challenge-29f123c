@@ -1,17 +1,55 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { Spinner } from "@/shared/ui";
 
 import { productApi } from "../api/product-api";
-import { normalizeProductQuery } from "../model/product-query";
+import {
+  normalizeProductQuery,
+  toProductSearchParams,
+  type ProductQuery,
+  type ProductSearchParams,
+} from "../model/product-query";
 import { ProductTable } from "./product-table";
 
-export function ProductManagementPage() {
-  const query = normalizeProductQuery({});
+interface ProductManagementPageProps {
+  search: ProductSearchParams;
+  onSearchChange: (search: ProductSearchParams, options?: { replace?: boolean }) => void;
+}
+
+export function ProductManagementPage({ search, onSearchChange }: ProductManagementPageProps) {
+  const query = useMemo(() => normalizeProductQuery(search), [search]);
+  const handleQueryChange = useCallback(
+    (nextQuery: ProductQuery, options?: { replace?: boolean }) => {
+      onSearchChange(toProductSearchParams(nextQuery), options);
+    },
+    [onSearchChange],
+  );
   const products = useQuery({
     queryKey: ["product-management", "products", query],
     queryFn: () => productApi.list(query),
+    placeholderData: keepPreviousData,
   });
+  const categories = useQuery({
+    queryKey: ["product-management", "categories"],
+    queryFn: () => productApi.listCategories(),
+  });
+
+  useEffect(() => {
+    if (
+      products.data !== undefined &&
+      !products.isPlaceholderData &&
+      products.data.page !== query.page
+    ) {
+      onSearchChange(
+        toProductSearchParams({
+          ...query,
+          page: products.data.page,
+        }),
+        { replace: true },
+      );
+    }
+  }, [onSearchChange, products.data, products.isPlaceholderData, query]);
 
   return (
     <section aria-labelledby="page-title" className="flex min-w-0 flex-1 flex-col gap-4 p-4">
@@ -25,6 +63,10 @@ export function ProductManagementPage() {
           total={products.data.total}
           page={products.data.page}
           pageSize={products.data.pageSize}
+          query={query}
+          onQueryChange={handleQueryChange}
+          categories={categories.data ?? []}
+          isTransitioning={products.isFetching && products.data !== undefined}
         />
       )}
     </section>

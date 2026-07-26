@@ -84,6 +84,7 @@ export {
   InputGroupText,
   InputGroupTextarea,
 } from "./input-group";
+export { Input } from "./input";
 export { Label } from "./label";
 export {
   Popover,
@@ -149,4 +150,5 @@ export {
   ToastViewport,
   useToastManager,
 } from "./toast";
+export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 export { ToggleGroup, ToggleGroupItem } from "./toggle-group";

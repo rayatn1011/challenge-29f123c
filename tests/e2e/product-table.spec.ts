@@ -55,8 +55,12 @@ test("Product list exposes the confirmed toolbar and pagination structure", asyn
   await expect(pagination.getByRole("combobox", { name: "每頁顯示筆數" })).toContainText("10");
   await expect(pagination.getByRole("button", { name: "第一頁" })).toBeVisible();
   await expect(pagination.getByRole("button", { name: "上一頁" })).toBeVisible();
-  await expect(pagination.getByRole("button", { name: "下一頁" })).toBeVisible();
+  const nextPage = pagination.getByRole("button", { name: "下一頁" });
+  await expect(nextPage).toBeVisible();
   await expect(pagination.getByRole("button", { name: "最後一頁" })).toBeVisible();
+
+  await nextPage.hover();
+  await expect(page.getByText("下一頁", { exact: true })).toBeVisible();
 });
 
 test("mobile keeps the semantic Table with a visible horizontal-scroll affordance", async ({

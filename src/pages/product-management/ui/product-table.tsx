@@ -7,20 +7,15 @@ import {
   type RowSelectionState,
 } from "@tanstack/react-table";
 import {
-  BoxesIcon,
-  ChevronsLeftIcon,
-  ChevronsRightIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   ImageOffIcon,
   MoreHorizontalIcon,
-  SearchIcon,
-  TagsIcon,
-  WalletCardsIcon,
-  XIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { cn } from "@/shared/lib";
 import {
   Badge,
   Button,
@@ -30,15 +25,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Table,
   TableBody,
   TableCell,
@@ -47,7 +33,11 @@ import {
   TableRow,
 } from "@/shared/ui";
 
-import { getStockStatus, type ProductDto, type StockStatus } from "../model/product";
+import { getStockStatus, type Category, type ProductDto } from "../model/product";
+import type { ProductQuery, ProductSort } from "../model/product-query";
+import { ProductListPagination } from "./product-list-pagination";
+import type { ProductQueryChange } from "./product-list-query";
+import { ProductListToolbar, productStockStatusCopy } from "./product-list-toolbar";
 
 const currencyFormatter = new Intl.NumberFormat("zh-TW", {
   style: "currency",
@@ -57,52 +47,6 @@ const currencyFormatter = new Intl.NumberFormat("zh-TW", {
 
 function formatCurrency(amount: number): string {
   return currencyFormatter.format(amount).replace("$", "NT$");
-}
-
-const stockStatusCopy = {
-  "out-of-stock": "缺貨",
-  "low-stock": "低庫存",
-  "in-stock": "庫存充足",
-} satisfies Record<StockStatus, string>;
-
-const pageSizeOptions = [
-  { label: "10", value: 10 },
-  { label: "20", value: 20 },
-  { label: "50", value: 50 },
-];
-
-function ProductTableToolbar() {
-  return (
-    <div role="toolbar" aria-label="商品列表工具列" className="flex flex-wrap items-center gap-2">
-      <InputGroup className="w-full sm:max-w-xs">
-        <InputGroupAddon>
-          <SearchIcon aria-hidden="true" />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          aria-label="搜尋商品名稱"
-          placeholder="搜尋商品名稱"
-          disabled
-        />
-      </InputGroup>
-      <Button variant="outline" disabled aria-label="篩選分類">
-        <TagsIcon data-icon="inline-start" aria-hidden="true" />
-        分類
-      </Button>
-      <Button variant="outline" disabled aria-label="篩選庫存狀態">
-        <BoxesIcon data-icon="inline-start" aria-hidden="true" />
-        庫存狀態
-      </Button>
-      <Button variant="outline" disabled aria-label="設定價格範圍">
-        <WalletCardsIcon data-icon="inline-start" aria-hidden="true" />
-        價格範圍
-      </Button>
-      <Button variant="ghost" disabled aria-label="清除全部條件">
-        <XIcon data-icon="inline-start" aria-hidden="true" />
-        清除全部
-      </Button>
-    </div>
-  );
 }
 
 function ProductThumbnail({ product }: { product: ProductDto }) {
@@ -153,7 +97,7 @@ function StockCell({ product }: { product: ProductDto }) {
     <div className="flex flex-col items-start gap-1">
       <span>{product.stock}</span>
       <Badge variant={stockStatus === "out-of-stock" ? "destructive" : "secondary"}>
-        {stockStatusCopy[stockStatus]}
+        {productStockStatusCopy[stockStatus]}
       </Badge>
     </div>
   );
@@ -179,7 +123,52 @@ function ProductActions({ product }: { product: ProductDto }) {
   );
 }
 
-function createProductColumns(): ColumnDef<ProductDto>[] {
+interface ProductSortHeaderProps {
+  label: string;
+  query: ProductQuery;
+  sort: ProductSort;
+  onQueryChange: ProductQueryChange;
+}
+
+function ProductSortHeader({ label, query, sort, onQueryChange }: ProductSortHeaderProps) {
+  const direction = query.sort === sort ? query.direction : undefined;
+  const stateCopy = direction === "asc" ? "升冪" : direction === "desc" ? "降冪" : "未排序";
+  const SortIcon =
+    direction === "asc" ? ArrowUpIcon : direction === "desc" ? ArrowDownIcon : ArrowUpDownIcon;
+
+  function cycleSort() {
+    const nextQuery = { ...query, page: 1 };
+
+    if (direction === undefined) {
+      nextQuery.sort = sort;
+      nextQuery.direction = "asc";
+    } else if (direction === "asc") {
+      nextQuery.direction = "desc";
+    } else {
+      delete nextQuery.sort;
+      delete nextQuery.direction;
+    }
+
+    onQueryChange(nextQuery);
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={`依${label}排序，目前${stateCopy}`}
+      onClick={cycleSort}
+    >
+      {label}
+      <SortIcon data-icon="inline-end" aria-hidden="true" />
+    </Button>
+  );
+}
+
+function createProductColumns(
+  query: ProductQuery,
+  onQueryChange: ProductQueryChange,
+): ColumnDef<ProductDto>[] {
   return [
     {
       id: "selection",
@@ -203,17 +192,23 @@ function createProductColumns(): ColumnDef<ProductDto>[] {
     },
     {
       accessorKey: "price",
-      header: "價格",
+      header: () => (
+        <ProductSortHeader label="價格" sort="price" query={query} onQueryChange={onQueryChange} />
+      ),
       cell: ({ row }) => <PriceCell product={row.original} />,
     },
     {
       accessorKey: "stock",
-      header: "庫存",
+      header: () => (
+        <ProductSortHeader label="庫存" sort="stock" query={query} onQueryChange={onQueryChange} />
+      ),
       cell: ({ row }) => <StockCell product={row.original} />,
     },
     {
       accessorKey: "sales",
-      header: "銷量",
+      header: () => (
+        <ProductSortHeader label="銷量" sort="sales" query={query} onQueryChange={onQueryChange} />
+      ),
     },
     {
       accessorKey: "status",
@@ -233,14 +228,27 @@ function createProductColumns(): ColumnDef<ProductDto>[] {
 }
 
 interface ProductTableProps {
+  categories: Category[];
+  isTransitioning: boolean;
   products: ProductDto[];
   total: number;
   page: number;
   pageSize: number;
+  query: ProductQuery;
+  onQueryChange: ProductQueryChange;
 }
 
-export function ProductTable({ products, total, page, pageSize }: ProductTableProps) {
-  const columns = useMemo(createProductColumns, []);
+export function ProductTable({
+  categories,
+  isTransitioning,
+  products,
+  total,
+  page,
+  pageSize,
+  query,
+  onQueryChange,
+}: ProductTableProps) {
+  const columns = useMemo(() => createProductColumns(query, onQueryChange), [onQueryChange, query]);
   const pagination: PaginationState = {
     pageIndex: page - 1,
     pageSize,
@@ -259,71 +267,60 @@ export function ProductTable({ products, total, page, pageSize }: ProductTablePr
       rowSelection,
     },
   });
-  const totalPages = Math.ceil(total / pageSize);
-
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ProductTableToolbar />
-      <p className="text-sm text-muted-foreground md:sr-only">可左右滑動查看完整商品欄位</p>
-      <Table aria-label="商品列表" className="min-w-240">
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <nav aria-label="商品列表分頁" className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          第 {page} 頁，共 {totalPages} 頁
-        </p>
-        <div className="flex items-center gap-2">
-          <Select items={pageSizeOptions} value={pageSize} disabled>
-            <SelectTrigger aria-label="每頁顯示筆數">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {pageSizeOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
+    <div
+      data-slot="product-table"
+      aria-busy={isTransitioning}
+      className="flex min-w-0 flex-col gap-4"
+    >
+      <ProductListToolbar
+        categories={categories}
+        isTransitioning={isTransitioning}
+        query={query}
+        onQueryChange={onQueryChange}
+      />
+      <div
+        inert={isTransitioning}
+        className={cn(
+          "flex min-w-0 flex-col gap-4 transition-opacity",
+          isTransitioning && "pointer-events-none opacity-60",
+        )}
+      >
+        <p className="text-sm text-muted-foreground md:sr-only">可左右滑動查看完整商品欄位</p>
+        <Table aria-label="商品列表" className="min-w-240">
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id}>
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext())}
+                  </TableHead>
                 ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Button variant="outline" size="icon-sm" aria-label="第一頁" disabled>
-            <ChevronsLeftIcon aria-hidden="true" />
-          </Button>
-          <Button variant="outline" size="icon-sm" aria-label="上一頁" disabled>
-            <ChevronLeftIcon aria-hidden="true" />
-          </Button>
-          <Button variant="outline" size="icon-sm" aria-label="下一頁" disabled>
-            <ChevronRightIcon aria-hidden="true" />
-          </Button>
-          <Button variant="outline" size="icon-sm" aria-label="最後一頁" disabled>
-            <ChevronsRightIcon aria-hidden="true" />
-          </Button>
-        </div>
-      </nav>
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id}>
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <ProductListPagination
+          page={page}
+          pageSize={pageSize}
+          query={query}
+          total={total}
+          onQueryChange={onQueryChange}
+        />
+      </div>
     </div>
   );
 }

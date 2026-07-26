@@ -14,12 +14,15 @@ export { productFormSchema, type ProductFormValues } from "./model/product-form"
 export {
   normalizeProductQuery,
   productPageSizes,
+  productSearchSchema,
   productSorts,
   queryProducts,
   sortDirections,
+  toProductSearchParams,
   type ProductPageSize,
   type ProductQuery,
   type ProductQueryResult,
+  type ProductSearchParams,
   type ProductSort,
   type SortDirection,
 } from "./model/product-query";

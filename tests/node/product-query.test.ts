@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { normalizeProductQuery, productFixtures, queryProducts } from "@/pages/product-management";
+import {
+  normalizeProductQuery,
+  productFixtures,
+  productSearchSchema,
+  queryProducts,
+} from "@/pages/product-management";
 
 test("normalizes a complete URL or API Product query", () => {
   expect(
@@ -70,6 +75,47 @@ test("normalizes missing, invalid, and stale query values to safe defaults", () 
     page: 1,
     pageSize: 10,
   });
+});
+
+test("normalizes Route search params to canonical URL values", () => {
+  expect(
+    productSearchSchema.parse({
+      q: "  Air  ",
+      categories: "1,5,1,stale",
+      stockStatuses: "in-stock,out-of-stock,in-stock",
+      minPrice: "100",
+      maxPrice: "20000",
+      sort: "price",
+      direction: "desc",
+      page: "2",
+      pageSize: "20",
+      stale: "ignored",
+    }),
+  ).toEqual({
+    q: "Air",
+    categories: "1,5",
+    stockStatuses: "in-stock,out-of-stock",
+    minPrice: 100,
+    maxPrice: 20_000,
+    sort: "price",
+    direction: "desc",
+    page: 2,
+    pageSize: 20,
+  });
+
+  expect(
+    productSearchSchema.parse({
+      q: "   ",
+      categories: "stale",
+      stockStatuses: "stale",
+      minPrice: "-1",
+      direction: "desc",
+      page: "0",
+      pageSize: "30",
+    }),
+  ).toEqual({});
+
+  expect(productSearchSchema.parse({ q: 123 })).toEqual({ q: "123" });
 });
 
 test("searches Product names with a case-insensitive substring", () => {

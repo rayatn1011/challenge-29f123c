@@ -50,7 +50,10 @@ test("default mock mode waits for the browser worker before rendering and reques
 
   await expect(page.getByRole("table", { name: "商品列表" })).toBeVisible();
   await expect.poll(() => hasActiveMockWorker(page)).toBe(true);
-  expect(apiRequests.map((requestUrl) => new URL(requestUrl).pathname)).toEqual(["/api/products"]);
+  expect(apiRequests.map((requestUrl) => new URL(requestUrl).pathname).sort()).toEqual([
+    "/api/categories",
+    "/api/products",
+  ]);
 });
 
 test("explicit mock mode starts the browser worker and renders the application", async ({

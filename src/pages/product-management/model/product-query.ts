@@ -24,6 +24,18 @@ export interface ProductQuery {
   pageSize: ProductPageSize;
 }
 
+export interface ProductSearchParams {
+  q?: string;
+  categories?: string;
+  stockStatuses?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: ProductSort;
+  direction?: SortDirection;
+  page?: number;
+  pageSize?: ProductPageSize;
+}
+
 export interface ProductQueryResult {
   items: ProductRecord[];
   total: number;
@@ -49,13 +61,13 @@ function parseNonnegativeInteger(value: unknown): number | undefined {
 }
 
 function parseCategoryFacet(value: unknown): number[] {
-  if (typeof value !== "string") {
+  if (typeof value !== "string" && typeof value !== "number") {
     return [];
   }
 
   return [
     ...new Set(
-      value
+      String(value)
         .split(",")
         .map((entry) => parseNonnegativeInteger(entry.trim()))
         .filter((categoryId): categoryId is number => {
@@ -125,6 +137,53 @@ export function normalizeProductQuery(input: unknown): ProductQuery {
 
   return query;
 }
+
+export function toProductSearchParams(query: ProductQuery): ProductSearchParams {
+  const search: ProductSearchParams = {};
+
+  if (query.q !== undefined) {
+    search.q = query.q;
+  }
+  if (query.categories.length > 0) {
+    search.categories = query.categories.join(",");
+  }
+  if (query.stockStatuses.length > 0) {
+    search.stockStatuses = query.stockStatuses.join(",");
+  }
+  if (query.minPrice !== undefined) {
+    search.minPrice = query.minPrice;
+  }
+  if (query.maxPrice !== undefined) {
+    search.maxPrice = query.maxPrice;
+  }
+  if (query.sort !== undefined) {
+    search.sort = query.sort;
+    search.direction = query.direction ?? "asc";
+  }
+  if (query.page > 1) {
+    search.page = query.page;
+  }
+  if (query.pageSize !== 10) {
+    search.pageSize = query.pageSize;
+  }
+
+  return search;
+}
+
+export const productSearchSchema = z.unknown().transform((input): ProductSearchParams => {
+  const routeInput = productQueryInputSchema.parse(input);
+  const q =
+    routeInput.q === null || typeof routeInput.q === "number" || typeof routeInput.q === "boolean"
+      ? String(routeInput.q)
+      : routeInput.q;
+
+  return toProductSearchParams(
+    normalizeProductQuery({
+      ...routeInput,
+      q,
+    }),
+  );
+});
 
 export function queryProducts(
   products: readonly ProductRecord[],
