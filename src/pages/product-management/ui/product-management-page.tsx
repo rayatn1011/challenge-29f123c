@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { RowSelectionState } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Spinner } from "@/shared/ui";
@@ -20,6 +21,7 @@ interface ProductManagementPageProps {
 
 export function ProductManagementPage({ search, onSearchChange }: ProductManagementPageProps) {
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const query = useMemo(() => normalizeProductQuery(search), [search]);
   const handleQueryChange = useCallback(
     (nextQuery: ProductQuery, options?: { replace?: boolean }) => {
@@ -36,6 +38,21 @@ export function ProductManagementPage({ search, onSearchChange }: ProductManagem
     queryKey: ["product-management", "categories"],
     queryFn: () => productApi.listCategories(),
   });
+
+  useEffect(() => {
+    setRowSelection({});
+  }, [query]);
+
+  useEffect(() => {
+    function clearSelection(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setRowSelection({});
+      }
+    }
+
+    document.addEventListener("keydown", clearSelection);
+    return () => document.removeEventListener("keydown", clearSelection);
+  }, []);
 
   useEffect(() => {
     if (
@@ -70,6 +87,8 @@ export function ProductManagementPage({ search, onSearchChange }: ProductManagem
           categories={categories.data ?? []}
           isTransitioning={products.isFetching && products.data !== undefined}
           onEdit={setEditingProductId}
+          rowSelection={rowSelection}
+          onRowSelectionChange={setRowSelection}
         />
       )}
       <ProductEditSheet

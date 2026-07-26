@@ -1,13 +1,15 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   flexRender,
   getCoreRowModel,
   useReactTable,
   type ColumnDef,
+  type OnChangeFn,
   type PaginationState,
   type RowSelectionState,
 } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, MoreHorizontalIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { cn } from "@/shared/lib";
 import {
@@ -25,10 +27,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Spinner,
+  toast,
 } from "@/shared/ui";
 
+import { productApi } from "../api/product-api";
 import { getStockStatus, type Category, type ProductDto } from "../model/product";
 import type { ProductQuery, ProductSort } from "../model/product-query";
+import { ProductDeleteDialog, type ProductDeleteTarget } from "./product-delete-dialog";
 import { ProductImage } from "./product-image";
 import { ProductListPagination } from "./product-list-pagination";
 import type { ProductQueryChange } from "./product-list-query";
@@ -42,6 +48,14 @@ const currencyFormatter = new Intl.NumberFormat("zh-TW", {
 
 function formatCurrency(amount: number): string {
   return currencyFormatter.format(amount).replace("$", "NT$");
+}
+
+function showMutationFailureToast() {
+  toast.add({
+    title: "操作失敗",
+    description: "商品資料未變更，請稍後重試。",
+    type: "error",
+  });
 }
 
 function ProductThumbnail({ product }: { product: ProductDto }) {
@@ -92,9 +106,11 @@ function StockCell({ product }: { product: ProductDto }) {
 
 function ProductActions({
   product,
+  onDelete,
   onEdit,
 }: {
   product: ProductDto;
+  onDelete: (product: ProductDto) => void;
   onEdit: (productId: number) => void;
 }) {
   return (
@@ -107,7 +123,7 @@ function ProductActions({
       <DropdownMenuContent align="end">
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => onEdit(product.id)}>編輯</DropdownMenuItem>
-          <DropdownMenuItem disabled variant="destructive">
+          <DropdownMenuItem variant="destructive" onClick={() => onDelete(product)}>
             刪除
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -161,18 +177,30 @@ function ProductSortHeader({ label, query, sort, onQueryChange }: ProductSortHea
 function createProductColumns(
   query: ProductQuery,
   onQueryChange: ProductQueryChange,
+  onDelete: (product: ProductDto) => void,
   onEdit: (productId: number) => void,
 ): ColumnDef<ProductDto>[] {
   return [
     {
       id: "selection",
-      header: () => (
+      header: ({ table }) => (
         <div className="flex items-center gap-2">
-          <Checkbox disabled aria-label="選取本頁全部商品" />
+          <Checkbox
+            aria-label="選取本頁全部商品"
+            checked={table.getIsAllPageRowsSelected()}
+            indeterminate={table.getIsSomePageRowsSelected()}
+            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked)}
+          />
           <span className="sr-only">選取</span>
         </div>
       ),
-      cell: ({ row }) => <Checkbox disabled aria-label={`選取 ${row.original.name}`} />,
+      cell: ({ row }) => (
+        <Checkbox
+          aria-label={`選取 ${row.original.name}`}
+          checked={row.getIsSelected()}
+          onCheckedChange={(checked) => row.toggleSelected(checked)}
+        />
+      ),
     },
     {
       accessorKey: "name",
@@ -216,7 +244,9 @@ function createProductColumns(
     {
       id: "actions",
       header: "操作",
-      cell: ({ row }) => <ProductActions product={row.original} onEdit={onEdit} />,
+      cell: ({ row }) => (
+        <ProductActions product={row.original} onDelete={onDelete} onEdit={onEdit} />
+      ),
     },
   ];
 }
@@ -231,6 +261,8 @@ interface ProductTableProps {
   query: ProductQuery;
   onQueryChange: ProductQueryChange;
   onEdit: (productId: number) => void;
+  rowSelection: RowSelectionState;
+  onRowSelectionChange: OnChangeFn<RowSelectionState>;
 }
 
 export function ProductTable({
@@ -243,16 +275,25 @@ export function ProductTable({
   query,
   onQueryChange,
   onEdit,
+  rowSelection,
+  onRowSelectionChange,
 }: ProductTableProps) {
+  const queryClient = useQueryClient();
+  const [deleteTarget, setDeleteTarget] = useState<ProductDeleteTarget | null>(null);
   const columns = useMemo(
-    () => createProductColumns(query, onQueryChange, onEdit),
+    () =>
+      createProductColumns(
+        query,
+        onQueryChange,
+        (product) => setDeleteTarget({ kind: "single", product }),
+        onEdit,
+      ),
     [onEdit, onQueryChange, query],
   );
   const pagination: PaginationState = {
     pageIndex: page - 1,
     pageSize,
   };
-  const rowSelection: RowSelectionState = {};
   const table = useReactTable({
     columns,
     data: products,
@@ -260,12 +301,69 @@ export function ProductTable({
     getRowId: (product) => String(product.id),
     manualPagination: true,
     manualSorting: true,
+    onRowSelectionChange,
     rowCount: total,
     state: {
       pagination,
       rowSelection,
     },
   });
+  const statusMutation = useMutation({
+    mutationFn: ({
+      productIds,
+      status,
+    }: {
+      productIds: readonly number[];
+      status: ProductDto["status"];
+    }) => productApi.updateStatus(productIds, status),
+    onSuccess: async (_, { productIds, status }) => {
+      onRowSelectionChange({});
+      await queryClient.invalidateQueries({
+        queryKey: ["product-management", "products"],
+      });
+      toast.add({
+        title: "商品狀態已更新",
+        description: `已將 ${productIds.length} 件商品${status === "active" ? "上架" : "下架"}。`,
+        type: "success",
+      });
+    },
+    onError: showMutationFailureToast,
+  });
+  const deleteMutation = useMutation({
+    mutationFn: async (target: ProductDeleteTarget) => {
+      if (target.kind === "single") {
+        await productApi.delete(target.product.id);
+        return;
+      }
+
+      await productApi.deleteMany(target.products.map(({ id }) => id));
+    },
+    onSuccess: async (_, target) => {
+      onRowSelectionChange({});
+      setDeleteTarget(null);
+      await queryClient.invalidateQueries({
+        queryKey: ["product-management", "products"],
+      });
+      toast.add({
+        title: "商品已刪除",
+        description:
+          target.kind === "single"
+            ? `${target.product.name} 已永久刪除。`
+            : `已永久刪除 ${target.products.length} 件商品。`,
+        type: "success",
+      });
+    },
+    onError: showMutationFailureToast,
+  });
+  const selectedProducts = table.getSelectedRowModel().rows.map((row) => row.original);
+
+  function updateSelectedStatus(status: ProductDto["status"]) {
+    statusMutation.mutate({
+      productIds: selectedProducts.map(({ id }) => id),
+      status,
+    });
+  }
+
   return (
     <div
       data-slot="product-table"
@@ -320,6 +418,77 @@ export function ProductTable({
           onQueryChange={onQueryChange}
         />
       </div>
+      {selectedProducts.length > 0 ? (
+        <div
+          role="toolbar"
+          aria-label="已選商品操作"
+          className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"
+        >
+          <p className="whitespace-nowrap text-sm font-medium">
+            已選 {selectedProducts.length} 件商品
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={statusMutation.isPending}
+            onClick={() => onRowSelectionChange({})}
+          >
+            清除選取
+          </Button>
+          <Button
+            size="sm"
+            disabled={statusMutation.isPending}
+            onClick={() => updateSelectedStatus("active")}
+          >
+            {statusMutation.isPending && statusMutation.variables.status === "active" ? (
+              <Spinner data-icon="inline-start" aria-label="批次上架商品" />
+            ) : null}
+            上架
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={statusMutation.isPending}
+            onClick={() => updateSelectedStatus("inactive")}
+          >
+            {statusMutation.isPending && statusMutation.variables.status === "inactive" ? (
+              <Spinner data-icon="inline-start" aria-label="批次下架商品" />
+            ) : null}
+            下架
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={statusMutation.isPending || deleteMutation.isPending}
+            onClick={() => {
+              const [firstProduct, ...remainingProducts] = selectedProducts;
+
+              if (firstProduct !== undefined) {
+                setDeleteTarget({
+                  kind: "batch",
+                  products: [firstProduct, ...remainingProducts],
+                });
+              }
+            }}
+          >
+            刪除
+          </Button>
+        </div>
+      ) : null}
+      <ProductDeleteDialog
+        isPending={deleteMutation.isPending}
+        target={deleteTarget}
+        onConfirm={() => {
+          if (deleteTarget !== null) {
+            deleteMutation.mutate(deleteTarget);
+          }
+        }}
+        onOpenChange={(open) => {
+          if (!open && !deleteMutation.isPending) {
+            setDeleteTarget(null);
+          }
+        }}
+      />
     </div>
   );
 }
