@@ -8,6 +8,7 @@ async function resetProductCatalog(page: Page) {
     ),
   ).resolves.toBe(204);
   await page.reload();
+  await expect(page.getByRole("table", { name: "商品列表" })).toBeVisible();
 }
 
 async function openIphoneEditSheet(page: Page) {
@@ -15,6 +16,44 @@ async function openIphoneEditSheet(page: Page) {
   await iphoneRow.getByRole("button", { name: "iPhone 15 Pro 操作" }).click();
   await page.getByRole("menuitem", { name: "編輯" }).click();
   return page.getByRole("dialog", { name: "編輯商品" });
+}
+
+async function renameProductThroughApi(page: Page, productId: number, name: string) {
+  await expect(
+    page.evaluate(
+      async ({ nextName, targetProductId }) => {
+        const detail = (await (await fetch(`/api/products/${targetProductId}`)).json()) as {
+          category: { id: number };
+          description: string;
+          images: string[];
+          lowStockThreshold: number;
+          originalPrice?: number;
+          price: number;
+          status: "active" | "inactive";
+          stock: number;
+        };
+
+        return (
+          await fetch(`/api/products/${targetProductId}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              name: nextName,
+              description: detail.description,
+              categoryId: detail.category.id,
+              price: detail.price,
+              originalPrice: detail.originalPrice,
+              primaryImageUrl: detail.images[0],
+              stock: detail.stock,
+              lowStockThreshold: detail.lowStockThreshold,
+              status: detail.status,
+            }),
+          })
+        ).status;
+      },
+      { nextName: name, targetProductId: productId },
+    ),
+  ).resolves.toBe(200);
 }
 
 test("Edit row action reloads the latest Product and renders the complete edit Sheet", async ({
@@ -175,20 +214,25 @@ test("dirty changes guard the close button, Escape, and overlay dismissal", asyn
 
   const sheet = await openIphoneEditSheet(page);
   const name = sheet.getByRole("textbox", { name: "商品名稱" });
+  const closeSheet = sheet.getByRole("button", { name: "關閉編輯商品" });
   await name.fill("尚未儲存的名稱");
 
-  await sheet.getByRole("button", { name: "關閉編輯商品" }).click();
+  await closeSheet.click();
   const confirmation = page.getByRole("alertdialog", { name: "捨棄未儲存的變更？" });
+  const continueEditing = confirmation.getByRole("button", { name: "繼續編輯" });
   await expect(confirmation).toBeVisible();
-  await confirmation.getByRole("button", { name: "繼續編輯" }).click();
+  await expect(continueEditing).toBeFocused();
+  await continueEditing.click();
   await expect(sheet).toBeVisible();
   await expect(name).toHaveValue("尚未儲存的名稱");
+  await expect(closeSheet).toBeFocused();
 
   await page.keyboard.press("Escape");
   await expect(confirmation).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(confirmation).toBeHidden();
   await expect(sheet).toBeVisible();
+  await expect(closeSheet).toBeFocused();
 
   await page.locator('[data-slot="sheet-overlay"]').click({
     force: true,
@@ -197,6 +241,52 @@ test("dirty changes guard the close button, Escape, and overlay dismissal", asyn
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole("button", { name: "捨棄變更" }).click();
   await expect(sheet).toBeHidden();
+});
+
+test("Sheet switches to fresh Product detail and guards dirty Product changes", async ({
+  page,
+}) => {
+  await page.goto("/challenges/product-management");
+  await resetProductCatalog(page);
+  await renameProductThroughApi(page, 2, "API 中最新的 AirPods Pro");
+
+  const sheet = await openIphoneEditSheet(page);
+  const productSwitcher = sheet.getByRole("combobox", { name: "切換商品" });
+  const productName = sheet.getByRole("textbox", { name: "商品名稱" });
+
+  await expect(productName).toHaveValue("iPhone 15 Pro");
+  await productSwitcher.click();
+  await page.getByRole("option", { name: "AirPods Pro", exact: true }).click();
+  await expect(page.getByLabel("載入商品詳情")).toBeVisible();
+  await expect(productName).toHaveValue("API 中最新的 AirPods Pro");
+
+  await productName.fill("尚未儲存的 AirPods 名稱");
+  await productSwitcher.click();
+  await page.getByRole("option", { name: "iPhone 15 Pro", exact: true }).click();
+
+  const confirmation = page.getByRole("alertdialog", { name: "捨棄未儲存的變更？" });
+  const continueEditing = confirmation.getByRole("button", { name: "繼續編輯" });
+  await expect(confirmation).toBeVisible();
+  await expect(continueEditing).toBeFocused();
+  await continueEditing.click();
+  await expect(productName).toHaveValue("尚未儲存的 AirPods 名稱");
+  await expect(productSwitcher).toContainText("AirPods Pro");
+  await expect(productSwitcher).toBeFocused();
+
+  await productSwitcher.click();
+  await page.getByRole("option", { name: "iPhone 15 Pro", exact: true }).click();
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(productName).toHaveValue("尚未儲存的 AirPods 名稱");
+  await expect(productSwitcher).toContainText("AirPods Pro");
+  await expect(productSwitcher).toBeFocused();
+
+  await productSwitcher.click();
+  await page.getByRole("option", { name: "iPhone 15 Pro", exact: true }).click();
+  await confirmation.getByRole("button", { name: "捨棄變更" }).click();
+  await expect(page.getByLabel("載入商品詳情")).toBeVisible();
+  await expect(productName).toHaveValue("iPhone 15 Pro");
 });
 
 test("reopening the same Product reads fresh detail instead of reusing the list row", async ({
@@ -209,37 +299,7 @@ test("reopening the same Product reads fresh detail instead of reusing the list 
   await sheet.getByRole("button", { name: "關閉編輯商品" }).click();
   await expect(sheet).toBeHidden();
 
-  await expect(
-    page.evaluate(async () => {
-      const detail = (await (await fetch("/api/products/1")).json()) as {
-        category: { id: number };
-        description: string;
-        images: string[];
-        lowStockThreshold: number;
-        originalPrice?: number;
-        price: number;
-        status: "active" | "inactive";
-        stock: number;
-      };
-      return (
-        await fetch("/api/products/1", {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            name: "API 中的最新商品名稱",
-            description: detail.description,
-            categoryId: detail.category.id,
-            price: detail.price,
-            originalPrice: detail.originalPrice,
-            primaryImageUrl: detail.images[0],
-            stock: detail.stock,
-            lowStockThreshold: detail.lowStockThreshold,
-            status: detail.status,
-          }),
-        })
-      ).status;
-    }),
-  ).resolves.toBe(200);
+  await renameProductThroughApi(page, 1, "API 中的最新商品名稱");
 
   await openIphoneEditSheet(page);
   await expect(page.getByLabel("載入商品詳情")).toBeVisible();

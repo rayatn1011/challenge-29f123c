@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import {
@@ -136,6 +136,61 @@ function ProductImagePreview({ imageUrl }: { imageUrl: string }) {
         src={imageUrl}
       />
     </div>
+  );
+}
+
+function ProductSwitcher({
+  activeProductId,
+  disabled,
+  onProductChange,
+  products,
+  triggerRef,
+}: {
+  activeProductId: number;
+  disabled: boolean;
+  onProductChange: (productId: number) => void;
+  products: readonly ProductDto[];
+  triggerRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const items = products.map(({ id, name }) => ({
+    label: name,
+    value: String(id),
+  }));
+
+  return (
+    <FieldGroup className="px-4">
+      <Field data-disabled={disabled}>
+        <FieldLabel htmlFor="product-switcher">切換商品</FieldLabel>
+        <Select
+          items={items}
+          value={String(activeProductId)}
+          disabled={disabled}
+          onValueChange={(value) => {
+            if (value !== null && value !== String(activeProductId)) {
+              onProductChange(Number(value));
+            }
+          }}
+        >
+          <SelectTrigger
+            ref={triggerRef}
+            id="product-switcher"
+            aria-label="切換商品"
+            className="w-full"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {items.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+    </FieldGroup>
   );
 }
 
@@ -363,12 +418,14 @@ export function ProductEditForm({
 
 interface ProductEditSheetProps {
   categories: readonly Category[];
+  products: readonly ProductDto[];
   productId: number | null;
   onProductIdChange: (productId: number | null) => void;
 }
 
 export function ProductEditSheet({
   categories,
+  products,
   productId,
   onProductIdChange,
 }: ProductEditSheetProps) {
@@ -377,6 +434,8 @@ export function ProductEditSheet({
   const [isDirty, setIsDirty] = useState(false);
   const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
   const [pendingProductId, setPendingProductId] = useState<number | null>(null);
+  const productSwitcherTriggerRef = useRef<HTMLButtonElement>(null);
+  const confirmationReturnFocusRef = useRef<HTMLElement | null>(null);
   const product = useQuery({
     queryKey: ["product-management", "products", "detail", activeProductId],
     queryFn: () => productApi.get(activeProductId!),
@@ -424,6 +483,7 @@ export function ProductEditSheet({
     }
 
     if (isDirty) {
+      confirmationReturnFocusRef.current = null;
       setPendingProductId(null);
       setDiscardConfirmationOpen(true);
       return;
@@ -482,6 +542,18 @@ export function ProductEditSheet({
             <TooltipContent>關閉編輯商品</TooltipContent>
           </Tooltip>
         </SheetHeader>
+        {activeProductId === null ? null : (
+          <ProductSwitcher
+            activeProductId={activeProductId}
+            disabled={isUpdatePending}
+            onProductChange={(nextProductId) => {
+              confirmationReturnFocusRef.current = productSwitcherTriggerRef.current;
+              onProductIdChange(nextProductId);
+            }}
+            products={products}
+            triggerRef={productSwitcherTriggerRef}
+          />
+        )}
         {product.isFetching ? (
           <ProductEditLoading />
         ) : product.isError ? (
@@ -517,7 +589,7 @@ export function ProductEditSheet({
         ) : null}
       </SheetContent>
       <AlertDialog open={discardConfirmationOpen} onOpenChange={handleDiscardConfirmationChange}>
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={() => confirmationReturnFocusRef.current}>
           <AlertDialogHeader>
             <AlertDialogTitle>捨棄未儲存的變更？</AlertDialogTitle>
             <AlertDialogDescription>目前的變更尚未儲存。離開後將無法復原。</AlertDialogDescription>
