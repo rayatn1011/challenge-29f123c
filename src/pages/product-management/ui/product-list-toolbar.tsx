@@ -22,7 +22,11 @@ import {
 } from "@/shared/ui";
 
 import type { Category, StockStatus } from "../model/product";
-import type { ProductQuery } from "../model/product-query";
+import {
+  clearProductListConditions,
+  hasProductListConditions,
+  type ProductQuery,
+} from "../model/product-query";
 import type { ProductQueryChange } from "./product-list-query";
 
 export const productStockStatusCopy = {
@@ -271,14 +275,7 @@ export function ProductListToolbar({
     label,
     value,
   }));
-  const hasConditions =
-    query.q !== undefined ||
-    query.categories.length > 0 ||
-    query.stockStatuses.length > 0 ||
-    query.minPrice !== undefined ||
-    query.maxPrice !== undefined ||
-    query.sort !== undefined ||
-    query.page > 1;
+  const hasConditions = hasProductListConditions(query);
 
   useEffect(() => {
     setSearchValue(query.q ?? "");
@@ -307,7 +304,11 @@ export function ProductListToolbar({
   }, [onQueryChange, query, searchValue]);
 
   return (
-    <div role="toolbar" aria-label="商品列表工具列" className="flex flex-wrap items-center gap-2">
+    <div
+      role="toolbar"
+      aria-label="商品列表工具列"
+      className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center"
+    >
       <InputGroup className="w-full sm:max-w-xs">
         <InputGroupAddon>
           <SearchIcon aria-hidden="true" />
@@ -321,51 +322,49 @@ export function ProductListToolbar({
           onChange={(event) => setSearchValue(event.currentTarget.value)}
         />
       </InputGroup>
-      <FacetFilter
-        buttonLabel="篩選分類"
-        disabled={isTransitioning}
-        icon={<TagsIcon data-icon="inline-start" aria-hidden="true" />}
-        options={categoryOptions}
-        selectedValues={query.categories.map(String)}
-        onSelectedValuesChange={(values) =>
-          onQueryChange({
-            ...query,
-            categories: values.map(Number),
-            page: 1,
-          })
-        }
-      />
-      <FacetFilter
-        buttonLabel="篩選庫存狀態"
-        disabled={isTransitioning}
-        icon={<BoxesIcon data-icon="inline-start" aria-hidden="true" />}
-        options={stockStatusOptions}
-        selectedValues={query.stockStatuses}
-        onSelectedValuesChange={(values) =>
-          onQueryChange({
-            ...query,
-            stockStatuses: values as StockStatus[],
-            page: 1,
-          })
-        }
-      />
-      <PriceRangeFilter disabled={isTransitioning} query={query} onQueryChange={onQueryChange} />
-      <Button
-        variant="ghost"
-        disabled={isTransitioning || !hasConditions}
-        aria-label="清除全部條件"
-        onClick={() =>
-          onQueryChange({
-            categories: [],
-            stockStatuses: [],
-            page: 1,
-            pageSize: query.pageSize,
-          })
-        }
+      <div
+        data-slot="product-list-filters"
+        className="flex w-full flex-wrap gap-2 [&>button]:flex-1 sm:w-auto sm:[&>button]:flex-none"
       >
-        <XIcon data-icon="inline-start" aria-hidden="true" />
-        清除全部
-      </Button>
+        <FacetFilter
+          buttonLabel="篩選分類"
+          disabled={isTransitioning}
+          icon={<TagsIcon data-icon="inline-start" aria-hidden="true" />}
+          options={categoryOptions}
+          selectedValues={query.categories.map(String)}
+          onSelectedValuesChange={(values) =>
+            onQueryChange({
+              ...query,
+              categories: values.map(Number),
+              page: 1,
+            })
+          }
+        />
+        <FacetFilter
+          buttonLabel="篩選庫存狀態"
+          disabled={isTransitioning}
+          icon={<BoxesIcon data-icon="inline-start" aria-hidden="true" />}
+          options={stockStatusOptions}
+          selectedValues={query.stockStatuses}
+          onSelectedValuesChange={(values) =>
+            onQueryChange({
+              ...query,
+              stockStatuses: values as StockStatus[],
+              page: 1,
+            })
+          }
+        />
+        <PriceRangeFilter disabled={isTransitioning} query={query} onQueryChange={onQueryChange} />
+        <Button
+          variant="ghost"
+          disabled={isTransitioning || !hasConditions}
+          aria-label="清除全部條件"
+          onClick={() => onQueryChange(clearProductListConditions(query))}
+        >
+          <XIcon data-icon="inline-start" aria-hidden="true" />
+          清除全部
+        </Button>
+      </div>
       {isTransitioning ? <Spinner aria-label="更新商品列表" /> : null}
     </div>
   );

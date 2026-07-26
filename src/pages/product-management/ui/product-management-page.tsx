@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Spinner } from "@/shared/ui";
+import { Alert, AlertAction, AlertDescription, AlertTitle, Button, Spinner } from "@/shared/ui";
 
 import { productApi } from "../api/product-api";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../model/product-query";
 import { ProductEditSheet } from "./product-edit-sheet";
 import { ProductTable } from "./product-table";
+import { ProductTableLoading } from "./product-table-loading";
 
 interface ProductManagementPageProps {
   search: ProductSearchParams;
@@ -33,11 +34,17 @@ export function ProductManagementPage({ search, onSearchChange }: ProductManagem
     queryKey: ["product-management", "products", query],
     queryFn: () => productApi.list(query),
     placeholderData: keepPreviousData,
+    retry: false,
   });
   const categories = useQuery({
     queryKey: ["product-management", "categories"],
     queryFn: () => productApi.listCategories(),
+    retry: false,
   });
+  const hasListError =
+    (products.isError && products.data === undefined) ||
+    (categories.isError && categories.data === undefined);
+  const isRetryingList = products.isFetching || categories.isFetching;
 
   useEffect(() => {
     setRowSelection({});
@@ -72,10 +79,29 @@ export function ProductManagementPage({ search, onSearchChange }: ProductManagem
 
   return (
     <section aria-labelledby="page-title" className="flex min-w-0 flex-1 flex-col gap-4 p-4">
-      {products.data === undefined ? (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner aria-label="載入商品" />
-        </div>
+      {hasListError ? (
+        <Alert variant="destructive">
+          <AlertTitle>無法載入商品列表</AlertTitle>
+          <AlertDescription>商品資料目前無法取得，請確認連線後重試。</AlertDescription>
+          <AlertAction>
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="重試載入商品列表"
+              disabled={isRetryingList}
+              onClick={() => {
+                void Promise.all([products.refetch(), categories.refetch()]);
+              }}
+            >
+              {isRetryingList ? (
+                <Spinner data-icon="inline-start" aria-label="重新載入商品列表" />
+              ) : null}
+              重試
+            </Button>
+          </AlertAction>
+        </Alert>
+      ) : products.data === undefined ? (
+        <ProductTableLoading />
       ) : (
         <ProductTable
           products={products.data.items}

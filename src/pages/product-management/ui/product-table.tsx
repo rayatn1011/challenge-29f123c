@@ -8,7 +8,14 @@ import {
   type PaginationState,
   type RowSelectionState,
 } from "@tanstack/react-table";
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, MoreHorizontalIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  MoreHorizontalIcon,
+  PackageOpenIcon,
+  SearchXIcon,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { cn } from "@/shared/lib";
@@ -21,6 +28,12 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Table,
   TableBody,
   TableCell,
@@ -28,17 +41,27 @@ import {
   TableHeader,
   TableRow,
   Spinner,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
   toast,
 } from "@/shared/ui";
 
 import { productApi } from "../api/product-api";
 import { getStockStatus, type Category, type ProductDto } from "../model/product";
-import type { ProductQuery, ProductSort } from "../model/product-query";
+import {
+  clearProductListConditions,
+  hasProductFilters,
+  type ProductQuery,
+  type ProductSort,
+} from "../model/product-query";
 import { ProductDeleteDialog, type ProductDeleteTarget } from "./product-delete-dialog";
 import { ProductImage } from "./product-image";
 import { ProductListPagination } from "./product-list-pagination";
 import type { ProductQueryChange } from "./product-list-query";
 import { ProductListToolbar, productStockStatusCopy } from "./product-list-toolbar";
+import { productTableColumnLabels } from "./product-table-columns";
 
 const currencyFormatter = new Intl.NumberFormat("zh-TW", {
   style: "currency",
@@ -113,22 +136,33 @@ function ProductActions({
   onDelete: (product: ProductDto) => void;
   onEdit: (productId: number) => void;
 }) {
+  const actionLabel = `${product.name} 操作`;
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label={`${product.name} 操作`} />}
-      >
-        <MoreHorizontalIcon aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => onEdit(product.id)}>編輯</DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onClick={() => onDelete(product)}>
-            刪除
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <TooltipProvider>
+      <DropdownMenu>
+        <Tooltip>
+          <DropdownMenuTrigger
+            render={
+              <TooltipTrigger
+                render={<Button variant="ghost" size="icon-sm" aria-label={actionLabel} />}
+              />
+            }
+          >
+            <MoreHorizontalIcon aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <TooltipContent>{actionLabel}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end">
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => onEdit(product.id)}>編輯</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => onDelete(product)}>
+              刪除
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </TooltipProvider>
   );
 }
 
@@ -191,7 +225,7 @@ function createProductColumns(
             indeterminate={table.getIsSomePageRowsSelected()}
             onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked)}
           />
-          <span className="sr-only">選取</span>
+          <span className="sr-only">{productTableColumnLabels.selection}</span>
         </div>
       ),
       cell: ({ row }) => (
@@ -204,37 +238,52 @@ function createProductColumns(
     },
     {
       accessorKey: "name",
-      header: "商品",
+      header: productTableColumnLabels.product,
       cell: ({ row }) => <ProductNameCell product={row.original} />,
     },
     {
       accessorKey: "category",
-      header: "分類",
+      header: productTableColumnLabels.category,
       cell: ({ row }) => row.original.category.name,
     },
     {
       accessorKey: "price",
       header: () => (
-        <ProductSortHeader label="價格" sort="price" query={query} onQueryChange={onQueryChange} />
+        <ProductSortHeader
+          label={productTableColumnLabels.price}
+          sort="price"
+          query={query}
+          onQueryChange={onQueryChange}
+        />
       ),
       cell: ({ row }) => <PriceCell product={row.original} />,
     },
     {
       accessorKey: "stock",
       header: () => (
-        <ProductSortHeader label="庫存" sort="stock" query={query} onQueryChange={onQueryChange} />
+        <ProductSortHeader
+          label={productTableColumnLabels.stock}
+          sort="stock"
+          query={query}
+          onQueryChange={onQueryChange}
+        />
       ),
       cell: ({ row }) => <StockCell product={row.original} />,
     },
     {
       accessorKey: "sales",
       header: () => (
-        <ProductSortHeader label="銷量" sort="sales" query={query} onQueryChange={onQueryChange} />
+        <ProductSortHeader
+          label={productTableColumnLabels.sales}
+          sort="sales"
+          query={query}
+          onQueryChange={onQueryChange}
+        />
       ),
     },
     {
       accessorKey: "status",
-      header: "商品狀態",
+      header: productTableColumnLabels.status,
       cell: ({ row }) => (
         <Badge variant={row.original.status === "active" ? "default" : "outline"}>
           {row.original.status === "active" ? "上架" : "下架"}
@@ -243,12 +292,45 @@ function createProductColumns(
     },
     {
       id: "actions",
-      header: "操作",
+      header: productTableColumnLabels.actions,
       cell: ({ row }) => (
         <ProductActions product={row.original} onDelete={onDelete} onEdit={onEdit} />
       ),
     },
   ];
+}
+
+function ProductNoMatches({ onClear }: { onClear: () => void }) {
+  return (
+    <Empty className="py-12">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <SearchXIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>找不到符合條件的商品</EmptyTitle>
+        <EmptyDescription>請調整搜尋或篩選條件後再試一次。</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button type="button" variant="outline" onClick={onClear}>
+          清除全部條件
+        </Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+function ProductCatalogEmpty() {
+  return (
+    <Empty className="py-12">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <PackageOpenIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>目前沒有商品</EmptyTitle>
+        <EmptyDescription>商品目錄目前是空的。</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
 }
 
 interface ProductTableProps {
@@ -356,6 +438,7 @@ export function ProductTable({
     onError: showMutationFailureToast,
   });
   const selectedProducts = table.getSelectedRowModel().rows.map((row) => row.original);
+  const hasProductConditions = hasProductFilters(query);
 
   function updateSelectedStatus(status: ProductDto["status"]) {
     statusMutation.mutate({
@@ -399,30 +482,46 @@ export function ProductTable({
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
+            {products.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={columns.length}>
+                  {hasProductConditions ? (
+                    <ProductNoMatches
+                      onClear={() => onQueryChange(clearProductListConditions(query))}
+                    />
+                  ) : (
+                    <ProductCatalogEmpty />
+                  )}
+                </TableCell>
               </TableRow>
-            ))}
+            ) : (
+              table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
-        <ProductListPagination
-          page={page}
-          pageSize={pageSize}
-          query={query}
-          total={total}
-          onQueryChange={onQueryChange}
-        />
+        {total > 0 ? (
+          <ProductListPagination
+            page={page}
+            pageSize={pageSize}
+            query={query}
+            total={total}
+            onQueryChange={onQueryChange}
+          />
+        ) : null}
       </div>
       {selectedProducts.length > 0 ? (
         <div
           role="toolbar"
           aria-label="已選商品操作"
-          className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"
+          className="fixed right-4 bottom-4 left-4 z-40 flex flex-wrap items-center justify-center gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg sm:right-auto sm:left-1/2 sm:-translate-x-1/2 sm:flex-nowrap sm:gap-3"
         >
           <p className="whitespace-nowrap text-sm font-medium">
             已選 {selectedProducts.length} 件商品

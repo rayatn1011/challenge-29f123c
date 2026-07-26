@@ -44,6 +44,29 @@ export interface ProductQueryResult {
   totalPages: number;
 }
 
+export function hasProductFilters(query: ProductQuery): boolean {
+  return (
+    query.q !== undefined ||
+    query.categories.length > 0 ||
+    query.stockStatuses.length > 0 ||
+    query.minPrice !== undefined ||
+    query.maxPrice !== undefined
+  );
+}
+
+export function hasProductListConditions(query: ProductQuery): boolean {
+  return hasProductFilters(query) || query.sort !== undefined || query.page > 1;
+}
+
+export function clearProductListConditions(query: ProductQuery): ProductQuery {
+  return {
+    categories: [],
+    stockStatuses: [],
+    page: 1,
+    pageSize: query.pageSize,
+  };
+}
+
 const productQueryInputSchema = z.record(z.string(), z.unknown()).catch({});
 const stockStatusSet = new Set<string>(stockStatuses);
 
