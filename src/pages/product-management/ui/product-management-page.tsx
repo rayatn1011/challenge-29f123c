@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Spinner } from "@/shared/ui";
 
@@ -10,6 +10,7 @@ import {
   type ProductQuery,
   type ProductSearchParams,
 } from "../model/product-query";
+import { ProductEditSheet } from "./product-edit-sheet";
 import { ProductTable } from "./product-table";
 
 interface ProductManagementPageProps {
@@ -18,6 +19,7 @@ interface ProductManagementPageProps {
 }
 
 export function ProductManagementPage({ search, onSearchChange }: ProductManagementPageProps) {
+  const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const query = useMemo(() => normalizeProductQuery(search), [search]);
   const handleQueryChange = useCallback(
     (nextQuery: ProductQuery, options?: { replace?: boolean }) => {
@@ -67,8 +69,14 @@ export function ProductManagementPage({ search, onSearchChange }: ProductManagem
           onQueryChange={handleQueryChange}
           categories={categories.data ?? []}
           isTransitioning={products.isFetching && products.data !== undefined}
+          onEdit={setEditingProductId}
         />
       )}
+      <ProductEditSheet
+        categories={categories.data ?? []}
+        productId={editingProductId}
+        onProductIdChange={setEditingProductId}
+      />
     </section>
   );
 }

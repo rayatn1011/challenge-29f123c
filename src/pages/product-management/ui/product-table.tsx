@@ -6,14 +6,8 @@ import {
   type PaginationState,
   type RowSelectionState,
 } from "@tanstack/react-table";
-import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  ImageOffIcon,
-  MoreHorizontalIcon,
-} from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, MoreHorizontalIcon } from "lucide-react";
+import { useMemo } from "react";
 
 import { cn } from "@/shared/lib";
 import {
@@ -35,6 +29,7 @@ import {
 
 import { getStockStatus, type Category, type ProductDto } from "../model/product";
 import type { ProductQuery, ProductSort } from "../model/product-query";
+import { ProductImage } from "./product-image";
 import { ProductListPagination } from "./product-list-pagination";
 import type { ProductQueryChange } from "./product-list-query";
 import { ProductListToolbar, productStockStatusCopy } from "./product-list-toolbar";
@@ -50,22 +45,14 @@ function formatCurrency(amount: number): string {
 }
 
 function ProductThumbnail({ product }: { product: ProductDto }) {
-  const [failed, setFailed] = useState(false);
-
-  return failed ? (
-    <span
-      role="img"
-      aria-label={product.name}
-      className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-    >
-      <ImageOffIcon aria-hidden="true" />
-    </span>
-  ) : (
-    <img
-      src={product.images[0]}
+  return (
+    <ProductImage
+      key={product.images[0]}
       alt={product.name}
       className="size-10 shrink-0 rounded-md object-cover"
-      onError={() => setFailed(true)}
+      fallbackClassName="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+      fallbackLabel={product.name}
+      src={product.images[0]}
     />
   );
 }
@@ -103,7 +90,13 @@ function StockCell({ product }: { product: ProductDto }) {
   );
 }
 
-function ProductActions({ product }: { product: ProductDto }) {
+function ProductActions({
+  product,
+  onEdit,
+}: {
+  product: ProductDto;
+  onEdit: (productId: number) => void;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -113,7 +106,7 @@ function ProductActions({ product }: { product: ProductDto }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuGroup>
-          <DropdownMenuItem disabled>編輯</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onEdit(product.id)}>編輯</DropdownMenuItem>
           <DropdownMenuItem disabled variant="destructive">
             刪除
           </DropdownMenuItem>
@@ -168,6 +161,7 @@ function ProductSortHeader({ label, query, sort, onQueryChange }: ProductSortHea
 function createProductColumns(
   query: ProductQuery,
   onQueryChange: ProductQueryChange,
+  onEdit: (productId: number) => void,
 ): ColumnDef<ProductDto>[] {
   return [
     {
@@ -222,7 +216,7 @@ function createProductColumns(
     {
       id: "actions",
       header: "操作",
-      cell: ({ row }) => <ProductActions product={row.original} />,
+      cell: ({ row }) => <ProductActions product={row.original} onEdit={onEdit} />,
     },
   ];
 }
@@ -236,6 +230,7 @@ interface ProductTableProps {
   pageSize: number;
   query: ProductQuery;
   onQueryChange: ProductQueryChange;
+  onEdit: (productId: number) => void;
 }
 
 export function ProductTable({
@@ -247,8 +242,12 @@ export function ProductTable({
   pageSize,
   query,
   onQueryChange,
+  onEdit,
 }: ProductTableProps) {
-  const columns = useMemo(() => createProductColumns(query, onQueryChange), [onQueryChange, query]);
+  const columns = useMemo(
+    () => createProductColumns(query, onQueryChange, onEdit),
+    [onEdit, onQueryChange, query],
+  );
   const pagination: PaginationState = {
     pageIndex: page - 1,
     pageSize,

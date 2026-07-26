@@ -108,6 +108,16 @@ export {
 } from "./select";
 export { Separator } from "./separator";
 export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "./sheet";
+export {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -124,6 +134,7 @@ export {
   useSidebar,
 } from "./sidebar";
 export { Spinner } from "./spinner";
+export { Skeleton } from "./skeleton";
 export {
   Table,
   TableBody,

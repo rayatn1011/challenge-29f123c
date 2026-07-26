@@ -5,16 +5,17 @@
 **Blocked by:** 03 — 暴露 realistic Product API; 04 — 安裝 primitives 並 render Product Table.
 
 **Status:** ready-for-agent
-**State:** open
+**State:** done
 
-- [ ] 每次開啟以 detail endpoint讀取最新 Product；loading Skeleton與 retry error可操作。
-- [ ] 所有 editable與 read-only fields符合 spec。
-- [ ] Product Status使用 required single Base UI ToggleGroup。
-- [ ] Image URL live preview有 validation與 fixed fallback。
-- [ ] Pending防 duplicate submission並顯示 Spinner；不 optimistic update。
-- [ ] Success close、refresh、Toast且不觸發 dirty warning；failure保留 values與 retry。
-- [ ] Close、Escape、overlay與切換 Product在 dirty時先確認。
-- [ ] Browser Mode涵蓋 form validation與少量真實 Base UI smoke。
+- [x] 每次開啟以 detail endpoint讀取最新 Product；loading Skeleton與 retry error可操作。
+- [x] 所有 editable與 read-only fields符合 spec。
+- [x] Product Status使用 required single Base UI ToggleGroup。
+- [x] Image URL live preview有 validation與 fixed fallback。
+- [x] Pending防 duplicate submission並顯示 Spinner；不 optimistic update。
+- [x] Success close、refresh、Toast且不觸發 dirty warning；failure保留 values與 retry。
+- [x] Close、Escape、overlay與切換 Product在 dirty時先確認。
+- [x] Browser Mode涵蓋 form validation與少量真實 Base UI smoke。
 
 ## Comments
 
+- 2026-07-27 completion：以 row action開啟 responsive Product Edit Sheet；每次開啟均以 detail endpoint重新讀取並在 fresh detail抵達前固定顯示 Skeleton，完成完整 editable／read-only fields、React Hook Form＋共用 Zod validation、required single Base UI ToggleGroup、圖片 live preview／fallback、non-optimistic pending／retry／Toast／list refresh，以及 close／Escape／overlay／切換 Product的 dirty confirmation。TDD逐一完成 acceptance vertical slices；`/code-review` Standards與 Spec複查皆為0 findings。Fresh verification：`pnpm check`（Node 68 tests、Browser Mode 3 tests）、`pnpm test:coverage`（68 tests）、`pnpm build`、`pnpm test:e2e`（40 tests）全數通過。
