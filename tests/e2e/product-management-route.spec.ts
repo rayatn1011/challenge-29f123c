@@ -79,7 +79,7 @@ test("production preview serves both canonical Challenge routes with one page ti
     {
       route: "/challenges/product-management",
       title: "商品管理",
-      description: "這是商品管理 Challenge 的正式入口。商品管理功能將在後續 Ticket 實作。",
+      description: undefined,
     },
     {
       route: "/challenges/cart-discount",
@@ -93,7 +93,11 @@ test("production preview serves both canonical Challenge routes with one page ti
 
     await expect(page).toHaveTitle(`${destination.title} | Challenge 29f123c`);
     await expect(page.getByRole("heading", { level: 1, name: destination.title })).toHaveCount(1);
-    await expect(page.getByText(destination.description)).toBeVisible();
+    if (destination.description === undefined) {
+      await expect(page.getByRole("table", { name: "商品列表" })).toBeVisible();
+    } else {
+      await expect(page.getByText(destination.description)).toBeVisible();
+    }
     await expect(
       page.getByText(/Product Management Challenge|Cart Discount Challenge/),
     ).toHaveCount(0);

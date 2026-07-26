@@ -14,7 +14,7 @@ async function hasActiveMockWorker(page: Page) {
   });
 }
 
-test("default mock mode waits for the browser worker before rendering without a business request", async ({
+test("default mock mode waits for the browser worker before rendering and requesting Products", async ({
   page,
 }) => {
   const apiRequests: string[] = [];
@@ -48,9 +48,9 @@ test("default mock mode waits for the browser worker before rendering without a 
     window.dispatchEvent(new Event(releaseEventName));
   }, releaseMockWorkerRegistrationEvent);
 
-  await expect(page.getByRole("heading", { name: "商品管理" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "商品列表" })).toBeVisible();
   await expect.poll(() => hasActiveMockWorker(page)).toBe(true);
-  expect(apiRequests).toEqual([]);
+  expect(apiRequests.map((requestUrl) => new URL(requestUrl).pathname)).toEqual(["/api/products"]);
 });
 
 test("explicit mock mode starts the browser worker and renders the application", async ({
