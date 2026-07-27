@@ -17,31 +17,113 @@ const recoveredProduct = {
   updatedAt: "2024-01-01T00:00:00.000Z",
 };
 
-test("initial Product load preserves the semantic Table with 10 Skeleton rows", async ({
-  page,
-}) => {
-  await page.route("**/api/categories", (route) => route.fulfill({ json: [] }));
-  await page.route("**/api/products?**", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-    await route.fulfill({
-      json: {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
-      },
+interface LayoutBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function expectStableBox(actual: LayoutBox, expected: LayoutBox) {
+  expect(Math.abs(actual.x - expected.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(actual.y - expected.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(actual.width - expected.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(actual.height - expected.height)).toBeLessThanOrEqual(1);
+}
+
+const initialProductLoadingViewports = [
+  { name: "desktop", width: 1280, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+] as const;
+
+for (const viewport of initialProductLoadingViewports) {
+  test(`initial Product load renders a complete Skeleton without shifting the ${viewport.name} list`, async ({
+    page,
+  }) => {
+    let releaseProducts!: () => void;
+    const productsCanLoad = new Promise<void>((resolve) => {
+      releaseProducts = resolve;
+    });
+
+    await page.route("**/api/categories", (route) => route.fulfill({ json: [] }));
+    await page.route("**/api/products?**", async (route) => {
+      await productsCanLoad;
+      await route.fulfill({
+        json: {
+          items: [
+            {
+              ...recoveredProduct,
+              category: {
+                ...recoveredProduct.category,
+                name: "超長分類名稱用來驗證實際資料不會撐開固定欄寬",
+              },
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+          totalPages: 1,
+        },
+      });
+    });
+
+    await page.setViewportSize(viewport);
+    await page.goto(`${getPreviewOrigin(previewScenarios.remote)}/challenges/product-management`);
+
+    const table = page.getByRole("table", { name: "商品列表" });
+    const tableFrame = page.getByRole("region", { name: "可捲動的商品列表" });
+    const loadingToolbar = page.locator('[data-slot="product-list-toolbar"]');
+    const loadingPagination = page.locator('[data-slot="product-list-pagination"]');
+    const scrollHint = page.locator('[data-slot="product-list-scroll-hint"]');
+    await expect(table).toBeVisible();
+    await expect(loadingToolbar.locator('[data-slot="skeleton"]')).toHaveCount(5);
+    await expect(loadingPagination.locator('[data-slot="skeleton"]')).toHaveCount(6);
+    await expect(table.getByRole("columnheader")).toHaveCount(8);
+    await expect(table.getByRole("row", { name: "載入商品" })).toHaveCount(10);
+    await expect(table.locator('[data-slot="skeleton"]')).toHaveCount(80);
+    const scrollHintBox = await scrollHint.boundingBox();
+    expect(scrollHintBox).not.toBeNull();
+    if (viewport.name === "mobile") {
+      expect(scrollHintBox!.width).toBeGreaterThan(1);
+      expect(scrollHintBox!.height).toBeGreaterThan(1);
+    } else {
+      expect(scrollHintBox!.width).toBeLessThanOrEqual(1);
+      expect(scrollHintBox!.height).toBeLessThanOrEqual(1);
+    }
+
+    const loadingToolbarBox = await loadingToolbar.boundingBox();
+    const loadingTableBox = await tableFrame.boundingBox();
+    const loadingPaginationBox = await loadingPagination.boundingBox();
+    const loadingHeaderWidths = await table
+      .getByRole("columnheader")
+      .evaluateAll((headers) => headers.map((header) => header.getBoundingClientRect().width));
+
+    releaseProducts();
+    await expect(table.getByRole("row", { name: /已恢復的商品/ })).toBeVisible();
+
+    const readyRegions = {
+      toolbar: await page.getByRole("toolbar", { name: "商品列表工具列" }).boundingBox(),
+      table: await tableFrame.boundingBox(),
+      pagination: await page.getByRole("navigation", { name: "商品列表分頁" }).boundingBox(),
+    };
+    expect(Object.values(readyRegions).every((box) => box !== null)).toBe(true);
+    expect(loadingToolbarBox).not.toBeNull();
+    expect(loadingTableBox).not.toBeNull();
+    expect(loadingPaginationBox).not.toBeNull();
+
+    expectStableBox(readyRegions.toolbar!, loadingToolbarBox!);
+    expectStableBox(readyRegions.table!, loadingTableBox!);
+    expectStableBox(readyRegions.pagination!, loadingPaginationBox!);
+
+    const readyHeaderWidths = await table
+      .getByRole("columnheader")
+      .evaluateAll((headers) => headers.map((header) => header.getBoundingClientRect().width));
+    expect(readyHeaderWidths).toHaveLength(loadingHeaderWidths.length);
+    readyHeaderWidths.forEach((width, index) => {
+      expect(Math.abs(width - loadingHeaderWidths[index]!)).toBeLessThanOrEqual(1);
     });
   });
-
-  await page.goto(`${getPreviewOrigin(previewScenarios.remote)}/challenges/product-management`);
-
-  const table = page.getByRole("table", { name: "商品列表" });
-  await expect(table).toBeVisible();
-  await expect(table.getByRole("columnheader")).toHaveCount(8);
-  await expect(table.getByRole("row", { name: "載入商品" })).toHaveCount(10);
-  await expect(table.locator('[data-slot="skeleton"]')).toHaveCount(80);
-});
+}
 
 test("Product API failure renders an Alert and Retry restores the list", async ({ page }) => {
   let shouldFail = true;

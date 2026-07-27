@@ -15,6 +15,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -29,6 +30,27 @@ const pageSizeOptions = [
   { label: "20", value: 20 },
   { label: "50", value: 50 },
 ];
+
+const productListPaginationClassName = "flex min-h-9 flex-wrap items-center justify-between gap-3";
+
+export function ProductListPaginationLoading() {
+  return (
+    <div
+      data-slot="product-list-pagination"
+      aria-hidden="true"
+      className={productListPaginationClassName}
+    >
+      <Skeleton className="h-5 w-28" />
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-8 w-18" />
+        <Skeleton className="hidden size-8 lg:block" />
+        <Skeleton className="size-8" />
+        <Skeleton className="size-8" />
+        <Skeleton className="hidden size-8 lg:block" />
+      </div>
+    </div>
+  );
+}
 
 interface PaginationIconButtonProps {
   className?: string;
@@ -99,8 +121,9 @@ export function ProductListPagination({
   return (
     <TooltipProvider>
       <nav
+        data-slot="product-list-pagination"
         aria-label="商品列表分頁"
-        className="flex min-h-9 flex-wrap items-center justify-between gap-3"
+        className={productListPaginationClassName}
       >
         <p className="text-sm text-muted-foreground">
           {hasResults ? `第 ${page} 頁，共 ${totalPages} 頁` : "0 筆結果"}

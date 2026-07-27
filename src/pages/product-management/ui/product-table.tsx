@@ -35,11 +35,8 @@ import {
   EmptyMedia,
   EmptyTitle,
   Image,
-  Table,
-  TableBody,
   TableCell,
   TableHead,
-  TableHeader,
   TableRow,
   Spinner,
   Tooltip,
@@ -59,11 +56,16 @@ import {
   type ProductSort,
 } from "../model/product-query";
 import { ProductDeleteDialog, type ProductDeleteTarget } from "./product-delete-dialog";
+import { ProductListFrame } from "./product-list-frame";
 import { ProductListPagination } from "./product-list-pagination";
 import type { ProductQueryChange } from "./product-list-query";
 import { ProductListToolbar, productStockStatusCopy } from "./product-list-toolbar";
-import { productTableColumnLabels } from "./product-table-columns";
-import { ProductTableScrollArea } from "./product-table-scroll-area";
+import {
+  productTableColumnKeys,
+  productTableColumnLabels,
+  type ProductTableColumnKey,
+} from "./product-table-columns";
+import { ProductTableSurface } from "./product-table-surface";
 
 const currencyFormatter = new Intl.NumberFormat("zh-TW", {
   style: "currency",
@@ -218,8 +220,8 @@ function createProductColumns(
   onDelete: (product: ProductDto) => void,
   onEdit: (productId: number) => void,
 ): ColumnDef<ProductDto>[] {
-  return [
-    {
+  const columns = {
+    selection: {
       id: "selection",
       header: ({ table }) => (
         <div className="flex items-center gap-2">
@@ -240,17 +242,17 @@ function createProductColumns(
         />
       ),
     },
-    {
+    product: {
       accessorKey: "name",
       header: productTableColumnLabels.product,
       cell: ({ row }) => <ProductNameCell product={row.original} />,
     },
-    {
+    category: {
       accessorKey: "category",
       header: productTableColumnLabels.category,
-      cell: ({ row }) => row.original.category.name,
+      cell: ({ row }) => <span className="block truncate">{row.original.category.name}</span>,
     },
-    {
+    price: {
       accessorKey: "price",
       header: () => (
         <ProductSortHeader
@@ -262,7 +264,7 @@ function createProductColumns(
       ),
       cell: ({ row }) => <PriceCell product={row.original} />,
     },
-    {
+    stock: {
       accessorKey: "stock",
       header: () => (
         <ProductSortHeader
@@ -274,7 +276,7 @@ function createProductColumns(
       ),
       cell: ({ row }) => <StockCell product={row.original} />,
     },
-    {
+    sales: {
       accessorKey: "sales",
       header: () => (
         <ProductSortHeader
@@ -285,7 +287,7 @@ function createProductColumns(
         />
       ),
     },
-    {
+    status: {
       accessorKey: "status",
       header: productTableColumnLabels.status,
       cell: ({ row }) => (
@@ -294,14 +296,16 @@ function createProductColumns(
         </Badge>
       ),
     },
-    {
+    actions: {
       id: "actions",
       header: productTableColumnLabels.actions,
       cell: ({ row }) => (
         <ProductActions product={row.original} onDelete={onDelete} onEdit={onEdit} />
       ),
     },
-  ];
+  } satisfies Record<ProductTableColumnKey, ColumnDef<ProductDto>>;
+
+  return productTableColumnKeys.map((column) => columns[column]);
 }
 
 function ProductNoMatches({ onClear }: { onClear: () => void }) {
@@ -460,80 +464,68 @@ export function ProductTable({
   }
 
   return (
-    <div
-      data-slot="product-table"
-      aria-busy={isTransitioning}
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
-    >
-      <ProductListToolbar
-        categories={categories}
-        isTransitioning={isTransitioning}
-        query={query}
-        onQueryChange={onQueryChange}
-      />
-      <div
-        inert={isTransitioning}
-        className={cn(
-          "flex min-h-0 min-w-0 flex-1 flex-col gap-4 transition-opacity",
-          isTransitioning && "pointer-events-none opacity-60",
-        )}
+    <>
+      <ProductListFrame
+        state={isTransitioning ? "transitioning" : "ready"}
+        toolbar={
+          <ProductListToolbar
+            categories={categories}
+            isTransitioning={isTransitioning}
+            query={query}
+            onQueryChange={onQueryChange}
+          />
+        }
+        pagination={
+          <ProductListPagination
+            page={page}
+            pageSize={pageSize}
+            query={query}
+            total={total}
+            onQueryChange={onQueryChange}
+          />
+        }
       >
-        <p className="shrink-0 text-sm text-muted-foreground md:sr-only">
-          可左右滑動查看完整商品欄位
-        </p>
-        <ProductTableScrollArea ref={scrollAreaRef} layout="list">
-          <Table
-            aria-label="商品列表"
-            className={cn("min-w-240", products.length === 0 && "h-full")}
-          >
-            <TableHeader className="sticky top-0 z-10 bg-background">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} className="h-10">
-                  {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id} className="last:pr-4">
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(header.column.columnDef.header, header.getContext())}
-                    </TableHead>
+        <ProductTableSurface
+          scrollAreaRef={scrollAreaRef}
+          tableClassName={cn(products.length === 0 && "h-full")}
+          headerRows={table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id} className="h-10">
+              {headerGroup.headers.map((header) => (
+                <TableHead key={header.id} className="last:pr-4">
+                  {header.isPlaceholder
+                    ? null
+                    : flexRender(header.column.columnDef.header, header.getContext())}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
+          bodyRows={
+            products.length === 0 ? (
+              <TableRow className="h-full">
+                <TableCell colSpan={columns.length} className="last:pr-4">
+                  {hasProductConditions ? (
+                    <ProductNoMatches
+                      onClear={() => onQueryChange(clearProductListConditions(query))}
+                    />
+                  ) : (
+                    <ProductCatalogEmpty />
+                  )}
+                </TableCell>
+              </TableRow>
+            ) : (
+              table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id} className="h-16">
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id} className="last:pr-4">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
                   ))}
                 </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {products.length === 0 ? (
-                <TableRow className="h-full">
-                  <TableCell colSpan={columns.length} className="last:pr-4">
-                    {hasProductConditions ? (
-                      <ProductNoMatches
-                        onClear={() => onQueryChange(clearProductListConditions(query))}
-                      />
-                    ) : (
-                      <ProductCatalogEmpty />
-                    )}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id} className="h-16">
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="last:pr-4">
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </ProductTableScrollArea>
-        <ProductListPagination
-          page={page}
-          pageSize={pageSize}
-          query={query}
-          total={total}
-          onQueryChange={onQueryChange}
+              ))
+            )
+          }
         />
-      </div>
+      </ProductListFrame>
       {selectedProducts.length > 0 ? (
         <div
           role="toolbar"
@@ -605,6 +597,6 @@ export function ProductTable({
           }
         }}
       />
-    </div>
+    </>
   );
 }

@@ -18,6 +18,7 @@ import {
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
+  Skeleton,
   Spinner,
 } from "@/shared/ui";
 
@@ -34,6 +35,29 @@ export const productStockStatusCopy = {
   "low-stock": "低庫存",
   "in-stock": "庫存充足",
 } satisfies Record<StockStatus, string>;
+
+const productListToolbarClassName =
+  "flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center";
+const productListFiltersClassName =
+  "flex w-full flex-wrap gap-2 [&>button]:flex-1 sm:w-auto sm:[&>button]:flex-none";
+
+export function ProductListToolbarLoading() {
+  return (
+    <div
+      data-slot="product-list-toolbar"
+      aria-hidden="true"
+      className={productListToolbarClassName}
+    >
+      <Skeleton className="h-8 w-full sm:max-w-xs" />
+      <div data-slot="product-list-filters" className={productListFiltersClassName}>
+        <Skeleton className="h-8 min-w-20 flex-1 sm:w-20 sm:min-w-0 sm:flex-none" />
+        <Skeleton className="h-8 min-w-26 flex-1 sm:w-26 sm:min-w-0 sm:flex-none" />
+        <Skeleton className="h-8 min-w-24 flex-1 sm:w-24 sm:min-w-0 sm:flex-none" />
+        <Skeleton className="h-8 min-w-24 flex-1 sm:w-24 sm:min-w-0 sm:flex-none" />
+      </div>
+    </div>
+  );
+}
 
 function parseDraftPrice(value: string): number | undefined {
   if (value === "" || !/^(0|[1-9]\d*)$/.test(value)) {
@@ -305,9 +329,10 @@ export function ProductListToolbar({
 
   return (
     <div
+      data-slot="product-list-toolbar"
       role="toolbar"
       aria-label="商品列表工具列"
-      className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center"
+      className={productListToolbarClassName}
     >
       <InputGroup className="w-full sm:max-w-xs">
         <InputGroupAddon>
@@ -322,10 +347,7 @@ export function ProductListToolbar({
           onChange={(event) => setSearchValue(event.currentTarget.value)}
         />
       </InputGroup>
-      <div
-        data-slot="product-list-filters"
-        className="flex w-full flex-wrap gap-2 [&>button]:flex-1 sm:w-auto sm:[&>button]:flex-none"
-      >
+      <div data-slot="product-list-filters" className={productListFiltersClassName}>
         <FacetFilter
           buttonLabel="篩選分類"
           disabled={isTransitioning}
