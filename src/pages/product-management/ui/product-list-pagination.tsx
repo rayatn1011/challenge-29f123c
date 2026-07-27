@@ -94,12 +94,16 @@ export function ProductListPagination({
   onQueryChange,
 }: ProductListPaginationProps) {
   const totalPages = Math.ceil(total / pageSize);
+  const hasResults = total > 0;
 
   return (
     <TooltipProvider>
-      <nav aria-label="商品列表分頁" className="flex flex-wrap items-center justify-between gap-3">
+      <nav
+        aria-label="商品列表分頁"
+        className="flex min-h-9 flex-wrap items-center justify-between gap-3"
+      >
         <p className="text-sm text-muted-foreground">
-          第 {page} 頁，共 {totalPages} 頁
+          {hasResults ? `第 ${page} 頁，共 ${totalPages} 頁` : "0 筆結果"}
         </p>
         <div className="flex items-center gap-2">
           <Select
@@ -132,19 +136,19 @@ export function ProductListPagination({
             label="第一頁"
             icon={ChevronsLeftIcon}
             className="hidden lg:inline-flex"
-            disabled={page <= 1}
+            disabled={!hasResults || page <= 1}
             onClick={() => onQueryChange({ ...query, page: 1 })}
           />
           <PaginationIconButton
             label="上一頁"
             icon={ChevronLeftIcon}
-            disabled={page <= 1}
+            disabled={!hasResults || page <= 1}
             onClick={() => onQueryChange({ ...query, page: Math.max(1, page - 1) })}
           />
           <PaginationIconButton
             label="下一頁"
             icon={ChevronRightIcon}
-            disabled={page >= totalPages}
+            disabled={!hasResults || page >= totalPages}
             onClick={() =>
               onQueryChange({
                 ...query,
@@ -156,7 +160,7 @@ export function ProductListPagination({
             label="最後一頁"
             icon={ChevronsRightIcon}
             className="hidden lg:inline-flex"
-            disabled={page >= totalPages}
+            disabled={!hasResults || page >= totalPages}
             onClick={() => onQueryChange({ ...query, page: totalPages })}
           />
         </div>

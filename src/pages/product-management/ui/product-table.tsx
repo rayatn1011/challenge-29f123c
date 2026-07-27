@@ -16,7 +16,7 @@ import {
   PackageOpenIcon,
   SearchXIcon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/shared/lib";
 import {
@@ -62,6 +62,7 @@ import { ProductListPagination } from "./product-list-pagination";
 import type { ProductQueryChange } from "./product-list-query";
 import { ProductListToolbar, productStockStatusCopy } from "./product-list-toolbar";
 import { productTableColumnLabels } from "./product-table-columns";
+import { ProductTableScrollArea } from "./product-table-scroll-area";
 
 const currencyFormatter = new Intl.NumberFormat("zh-TW", {
   style: "currency",
@@ -118,12 +119,13 @@ function StockCell({ product }: { product: ProductDto }) {
   const stockStatus = getStockStatus(product.stock, product.lowStockThreshold);
 
   return (
-    <div className="flex flex-col items-start gap-1">
-      <span>{product.stock}</span>
-      <Badge variant={stockStatus === "out-of-stock" ? "destructive" : "secondary"}>
-        {productStockStatusCopy[stockStatus]}
-      </Badge>
-    </div>
+    <Badge
+      variant={
+        stockStatus === "out-of-stock" || stockStatus === "low-stock" ? "destructive" : "secondary"
+      }
+    >
+      {`${productStockStatusCopy[stockStatus]}: ${product.stock}`}
+    </Badge>
   );
 }
 
@@ -200,6 +202,7 @@ function ProductSortHeader({ label, query, sort, onQueryChange }: ProductSortHea
       variant="ghost"
       size="sm"
       aria-label={`依${label}排序，目前${stateCopy}`}
+      className="px-0"
       onClick={cycleSort}
     >
       {label}
@@ -361,6 +364,7 @@ export function ProductTable({
   onRowSelectionChange,
 }: ProductTableProps) {
   const queryClient = useQueryClient();
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProductDeleteTarget | null>(null);
   const columns = useMemo(
     () =>
@@ -440,6 +444,13 @@ export function ProductTable({
   const selectedProducts = table.getSelectedRowModel().rows.map((row) => row.original);
   const hasProductConditions = hasProductFilters(query);
 
+  useEffect(() => {
+    const viewport = scrollAreaRef.current?.querySelector<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    );
+    viewport?.scrollTo({ top: 0 });
+  }, [query]);
+
   function updateSelectedStatus(status: ProductDto["status"]) {
     statusMutation.mutate({
       productIds: selectedProducts.map(({ id }) => id),
@@ -451,7 +462,7 @@ export function ProductTable({
     <div
       data-slot="product-table"
       aria-busy={isTransitioning}
-      className="flex min-w-0 flex-col gap-4"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
     >
       <ProductListToolbar
         categories={categories}
@@ -462,60 +473,65 @@ export function ProductTable({
       <div
         inert={isTransitioning}
         className={cn(
-          "flex min-w-0 flex-col gap-4 transition-opacity",
+          "flex min-h-0 min-w-0 flex-1 flex-col gap-4 transition-opacity",
           isTransitioning && "pointer-events-none opacity-60",
         )}
       >
-        <p className="text-sm text-muted-foreground md:sr-only">可左右滑動查看完整商品欄位</p>
-        <Table aria-label="商品列表" className="min-w-240">
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {products.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={columns.length}>
-                  {hasProductConditions ? (
-                    <ProductNoMatches
-                      onClear={() => onQueryChange(clearProductListConditions(query))}
-                    />
-                  ) : (
-                    <ProductCatalogEmpty />
-                  )}
-                </TableCell>
-              </TableRow>
-            ) : (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
+        <p className="shrink-0 text-sm text-muted-foreground md:sr-only">
+          可左右滑動查看完整商品欄位
+        </p>
+        <ProductTableScrollArea ref={scrollAreaRef} layout="list">
+          <Table
+            aria-label="商品列表"
+            className={cn("min-w-240", products.length === 0 && "h-full")}
+          >
+            <TableHeader className="sticky top-0 z-10 bg-background">
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id} className="h-10">
+                  {headerGroup.headers.map((header) => (
+                    <TableHead key={header.id} className="last:pr-4">
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </TableHead>
                   ))}
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-        {total > 0 ? (
-          <ProductListPagination
-            page={page}
-            pageSize={pageSize}
-            query={query}
-            total={total}
-            onQueryChange={onQueryChange}
-          />
-        ) : null}
+              ))}
+            </TableHeader>
+            <TableBody>
+              {products.length === 0 ? (
+                <TableRow className="h-full">
+                  <TableCell colSpan={columns.length} className="last:pr-4">
+                    {hasProductConditions ? (
+                      <ProductNoMatches
+                        onClear={() => onQueryChange(clearProductListConditions(query))}
+                      />
+                    ) : (
+                      <ProductCatalogEmpty />
+                    )}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow key={row.id} className="h-16">
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id} className="last:pr-4">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </ProductTableScrollArea>
+        <ProductListPagination
+          page={page}
+          pageSize={pageSize}
+          query={query}
+          total={total}
+          onQueryChange={onQueryChange}
+        />
       </div>
       {selectedProducts.length > 0 ? (
         <div

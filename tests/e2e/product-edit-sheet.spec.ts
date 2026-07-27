@@ -121,11 +121,8 @@ test("saving is non-optimistic, prevents duplicates, refreshes the list, and per
 test("Image URL validation drives a live preview with a fixed fallback", async ({ page }) => {
   await page.route("https://images.test/**", (route) =>
     route.fulfill({
-      body: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nGQAAAAASUVORK5CYII=",
-        "base64",
-      ),
-      contentType: "image/png",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>',
+      contentType: "image/svg+xml",
       status: 200,
     }),
   );

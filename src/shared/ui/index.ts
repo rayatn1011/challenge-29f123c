@@ -107,6 +107,7 @@ export {
   SelectValue,
 } from "./select";
 export { Separator } from "./separator";
+export { ScrollArea, ScrollBar } from "./scroll-area";
 export {
   Sheet,
   SheetClose,

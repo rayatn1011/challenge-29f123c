@@ -68,6 +68,10 @@ Search、facets、price range 之間使用 AND。Invalid／stale values 由 Zod 
 - Price range 只有按 Apply 才更新 URL；Clear 移除兩個 bounds。
 - Price、stock、sales header 各自循環 asc → desc → unset；unset 為 `id` asc，ties 用 `id`。
 - Page sizes 為 10／20／50；mobile 只顯示 previous／next，large viewport 才顯示 first／last。
+- Product Table 使用官方 shadcn Base UI Scroll Area統一管理水平與垂直捲動；不建立 generic DataGrid／DataTable。
+- Product Table填滿 viewport剩餘高度，但最少完整容納 40px sticky header與 10個 64px Product rows；viewport不足時 Table不再縮小，改由整頁垂直捲動，desktop與mobile採用相同契約。
+- Page size為 20／50時，只有 Table內容垂直捲動；pagination固定在捲動區外。Overlay scrollbars不得改變欄寬，最右欄須保留不被 scrollbar遮擋的安全間距。
+- 翻頁、search、filter、sort或變更 page size後，Table垂直捲動位置回到頂端，水平捲動位置保留。
 - Selected toolbar 固定在 viewport bottom-center；包含 count、clear、activate、deactivate、delete，Escape clear selection。
 - 使用 `Intl.NumberFormat("zh-TW", { style: "currency", currency: "TWD", maximumFractionDigits: 0 })`，視覺 copy 使用 `NT$`。
 
@@ -100,8 +104,8 @@ Search、facets、price range 之間使用 AND。Invalid／stale values 由 Zod 
 - Initial list load 保留 Table 結構與 10 rows Skeleton。
 - Query transition 保留 previous data、降低互動並顯示 toolbar Spinner。
 - API failure 顯示 Alert 與 Retry，與 empty state 分離。
-- Query 無結果顯示「找不到符合條件的商品」與 Clear all conditions。
-- Persisted catalog 真正為空顯示「目前沒有商品」，不顯示 Add button。
+- Query 無結果在固定高度資料區中央顯示「找不到符合條件的商品」與 Clear all conditions；pagination區保留相同高度、顯示「0 筆結果」並停用翻頁控制。
+- Persisted catalog 真正為空時，在固定高度資料區中央顯示「目前沒有商品」，不顯示 Add button；pagination區同樣保留高度。
 - Thumbnail／preview failure 使用 fixed-size fallback。
 - Mobile toolbar vertical/full-width、filters wrap、table 提供可見 horizontal-scroll affordance、Sheet 與 bottom toolbar 可操作。
 - Icon-only controls 皆有 accessible name 與 Tooltip。
@@ -122,6 +126,7 @@ Search、facets、price range 之間使用 AND。Invalid／stale values 由 Zod 
 - [ ] Edit Sheet validation、dirty confirmation、retry、save 與 persistence 完整可操作。
 - [ ] Single／batch delete與 batch status transaction behavior 完整可操作。
 - [ ] Loading、transition、error、no-match、empty catalog、image fallback 與 mobile behavior 完整可操作。
+- [ ] 相同 viewport下，翻頁、search、filter、sort、page size與 0-result transition前後的 Product Table高度不變，toolbar與pagination垂直位置差異不超過 1 CSS px；以 1280×900、1440×1200、390×844與 844×390驗證。
 - [ ] Shared UI 僅新增官方 shadcn primitives；Product composition 全部留在 page slice。
 - [ ] `pnpm check`、`pnpm test:coverage`、`pnpm build` 與 production-preview `pnpm test:e2e` 全數通過。
 
@@ -136,4 +141,3 @@ Search、facets、price range 之間使用 AND。Invalid／stale values 由 Zod 
 - Visible fixture reset control。
 - Random failures 或 production failure simulator。
 - Generic DataTable、generic repository、`features` 或 `entities` extraction。
-

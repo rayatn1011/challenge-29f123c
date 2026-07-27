@@ -78,7 +78,10 @@ export function ProductManagementPage({ search, onSearchChange }: ProductManagem
   }, [onSearchChange, products.data, products.isPlaceholderData, query]);
 
   return (
-    <section aria-labelledby="page-title" className="flex min-w-0 flex-1 flex-col gap-4 p-4">
+    <section
+      aria-labelledby="page-title"
+      className="flex min-h-[calc(100svh-6rem)] min-w-0 flex-1 flex-col gap-4 p-4"
+    >
       {hasListError ? (
         <Alert variant="destructive">
           <AlertTitle>無法載入商品列表</AlertTitle>
