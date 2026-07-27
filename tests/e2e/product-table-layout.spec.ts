@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { getPreviewOrigin, previewScenarios } from "./preview-scenarios";
+
 const viewports = [
   { name: "desktop-1280x900", width: 1280, height: 900 },
   { name: "desktop-1440x1200", width: 1440, height: 1200 },
@@ -8,6 +10,20 @@ const viewports = [
 ] as const;
 
 const minimumProductTableFrameHeight = 362;
+const containedProduct = {
+  id: 1,
+  name: "Containment 測試商品",
+  description: "用於驗證 Product Table loading 與 loaded overflow。",
+  price: 100,
+  category: { id: 1, name: "3C電子" },
+  images: [`${getPreviewOrigin(previewScenarios.remote)}/__e2e__/image`],
+  stock: 1,
+  lowStockThreshold: 0,
+  sales: 1,
+  status: "active",
+  createdAt: "2024-01-01T00:00:00.000Z",
+  updatedAt: "2024-01-01T00:00:00.000Z",
+};
 
 interface ProductListLayout {
   paginationTop: number;
@@ -58,6 +74,88 @@ async function selectPageSize(page: Page, pageSize: "10" | "20" | "50") {
     .poll(() => new URL(page.url()).searchParams.get("pageSize"))
     .toBe(pageSize === "10" ? null : pageSize);
   await expectTransitionSettled(page);
+}
+
+async function expectTableOwnsHorizontalOverflow(page: Page) {
+  const scrollViewport = page
+    .getByRole("region", { name: "可捲動的商品列表" })
+    .locator('[data-slot="scroll-area-viewport"]');
+  const documentWidth = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+  }));
+
+  expect(documentWidth.scrollWidth).toBe(documentWidth.clientWidth);
+  expect(
+    await scrollViewport.evaluate((element) => element.scrollWidth > element.clientWidth),
+  ).toBe(true);
+
+  await scrollViewport.evaluate((element) => {
+    element.scrollTo({ left: element.scrollWidth });
+  });
+  await expect
+    .poll(() => scrollViewport.evaluate((element) => element.scrollLeft))
+    .toBeGreaterThan(0);
+}
+
+test("844x390 contains Product Table horizontal overflow within the Challenge shell", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/challenges/product-management");
+  await expectTransitionSettled(page);
+
+  await expectTableOwnsHorizontalOverflow(page);
+
+  await page.evaluate(() => {
+    window.scrollTo({ left: document.documentElement.scrollWidth });
+  });
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+
+  const cartDiscount = page
+    .getByRole("complementary", { name: "Challenge 側邊欄" })
+    .getByRole("link", { name: "購物車折扣" });
+  await cartDiscount.click();
+  await expect(page).toHaveURL(/\/challenges\/cart-discount$/);
+});
+
+for (const viewport of [
+  { name: "minimum width", width: 320, height: 844 },
+  { name: "narrow desktop", width: 844, height: 390 },
+] as const) {
+  test(`${viewport.name} contains loading and loaded Product Table overflow`, async ({ page }) => {
+    let releaseProducts!: () => void;
+    const productsCanLoad = new Promise<void>((resolve) => {
+      releaseProducts = resolve;
+    });
+
+    await page.route("**/api/categories", (route) =>
+      route.fulfill({ json: [containedProduct.category] }),
+    );
+    await page.route("**/api/products?**", async (route) => {
+      await productsCanLoad;
+      await route.fulfill({
+        json: {
+          items: [containedProduct],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+          totalPages: 1,
+        },
+      });
+    });
+
+    await page.setViewportSize(viewport);
+    await page.goto(`${getPreviewOrigin(previewScenarios.remote)}/challenges/product-management`);
+
+    const table = page.getByRole("table", { name: "商品列表" });
+    await expect(table.getByRole("row", { name: "載入商品" })).toHaveCount(10);
+    await expectTableOwnsHorizontalOverflow(page);
+
+    releaseProducts();
+    await expect(table.getByRole("row", { name: /Containment 測試商品/ })).toBeVisible();
+    await expectTableOwnsHorizontalOverflow(page);
+  });
 }
 
 for (const viewport of viewports) {

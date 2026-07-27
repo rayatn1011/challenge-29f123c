@@ -105,7 +105,7 @@ function ChallengeShellLayout({
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset id="main-content">
+      <SidebarInset className="min-w-0" id="main-content">
         <header className="flex h-16 min-w-0 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger
             aria-expanded={isMobile ? openMobile : state === "expanded"}

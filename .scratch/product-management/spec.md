@@ -69,6 +69,8 @@ Search、facets、price range 之間使用 AND。Invalid／stale values 由 Zod 
 - Price、stock、sales header 各自循環 asc → desc → unset；unset 為 `id` asc，ties 用 `id`。
 - Page sizes 為 10／20／50；mobile 只顯示 previous／next，large viewport 才顯示 first／last。
 - Product Table 使用官方 shadcn Base UI Scroll Area統一管理水平與垂直捲動；不建立 generic DataGrid／DataTable。
+- ChallengeShell 主內容必須允許 flex item 收縮，從 320 CSS px起不得由 Product Table或其 loading／empty／error states撐出 page-level水平捲動；過寬 Table只由自己的 Scroll Area水平捲動。
+- 窄 desktop保留使用者目前的 Sidebar展開／收合狀態，不自動收合；Table保留全部欄位、既有 horizontal-scroll affordance與 sticky header，不以隱藏欄位、額外提示 copy或 z-index調整取代正確的 overflow containment。
 - Product Table填滿 viewport剩餘高度，但最少完整容納 40px sticky header與 5個 64px Product rows；viewport不足時 Table不再縮小，改由整頁垂直捲動，desktop與mobile採用相同契約。
 - Page size為 20／50時，只有 Table內容垂直捲動；pagination固定在捲動區外。Overlay scrollbars不得改變欄寬，最右欄須保留不被 scrollbar遮擋的安全間距。
 - 翻頁、search、filter、sort或變更 page size後，Table垂直捲動位置回到頂端，水平捲動位置保留。
@@ -117,6 +119,7 @@ Search、facets、price range 之間使用 AND。Invalid／stale values 由 Zod 
 - MSW integration：list query、detail、update、batch status、single／batch delete，以及 400／404／500。
 - Browser Mode：form validation與少量真實 Base UI interaction smoke coverage。
 - Production-preview Playwright：完整 search、composite filters、sorting、pagination、selection、batch actions、Sheet edit、delete、reload persistence、error／empty與 mobile responsive flows。
+- Horizontal overflow regression：以 844×390重現展開 Sidebar的窄 desktop，並以 320 CSS px驗證最低支援寬度；loading與 loaded狀態皆不得產生 document水平捲動，Table Scroll Area仍可水平捲動，且捲動後 Sidebar navigation仍可操作。Sticky header的既有垂直捲動契約保持通過。
 - Tests 透過 public interfaces 驗證；不 mock private collaborators、不直接查 database 取代 API assertion、不在 Browser Mode 重複完整 E2E。
 
 ## Acceptance Criteria
@@ -128,6 +131,7 @@ Search、facets、price range 之間使用 AND。Invalid／stale values 由 Zod 
 - [ ] Single／batch delete與 batch status transaction behavior 完整可操作。
 - [ ] Loading、transition、error、no-match、empty catalog、image fallback 與 mobile behavior 完整可操作。
 - [ ] 相同 viewport下，翻頁、search、filter、sort、page size與 0-result transition前後的 Product Table高度不變，toolbar與pagination垂直位置差異不超過 1 CSS px；以 1280×900、1440×1200、390×844與 844×390驗證。
+- [ ] 從 320 CSS px起，document沒有水平 overflow；844×390展開 Sidebar時 Table只在自己的 Scroll Area水平捲動，sticky header不覆蓋 Sidebar且 navigation保持可操作。
 - [ ] Shared UI 僅新增官方 shadcn primitives；Product composition 全部留在 page slice。
 - [ ] `pnpm check`、`pnpm test:coverage`、`pnpm build` 與 production-preview `pnpm test:e2e` 全數通過。
 
