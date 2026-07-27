@@ -116,7 +116,7 @@ test("844x390 contains Product Table horizontal overflow within the Challenge sh
     .getByRole("complementary", { name: "Challenge 側邊欄" })
     .getByRole("link", { name: "購物車折扣" });
   await cartDiscount.click();
-  await expect(page).toHaveURL(/\/challenges\/cart-discount$/);
+  await expect(page).toHaveURL(/\/challenges\/cart-discount\?case=1$/);
 });
 
 for (const viewport of [

@@ -1,8 +1,8 @@
-# Challenge 29f123c Foundation
+# Challenge 29f123c
 
-這個 repository 是 Product Management Challenge 與 Cart Discount Challenge 共用的 browser-only SPA foundation。它提供可重現的 runtime、Challenge Overview、routing、Feature-Sliced Design（FSD）邊界、responsive shell、theme、validated data bootstrap 與 local quality workflow，讓後續 business implementation 能建立在已驗證的基礎上。
+這個 repository 是 Product Management Challenge 與 Cart Discount Challenge 共用的 browser-only SPA。它提供可重現的 runtime、Challenge Overview、routing、Feature-Sliced Design（FSD）邊界、responsive shell、theme、validated data bootstrap 與 local quality workflow。
 
-目前兩個 Challenge 都只有正式入口與薄 placeholder，尚未實作 product CRUD、persistence 或 cart discount rules。
+Product Management 透過 MSW mock API 與獨立 IndexedDB repository 提供可持續的商品管理流程。Cart Discount 則提供完全 client-side 的計算與 review surface，其 calculation Module 同步且無 I/O；它不使用 API、MSW handler、repository、localStorage 或 IndexedDB，選取的 Calculation Scenario 只存在 URL，Cart 資料不做 persistence。
 
 ## Runtime and installation
 
@@ -53,6 +53,8 @@ Overview 以 responsive project index 同時呈現兩個入口。Sidebar 固定�
 
 `challengeRegistry` 是 title、summary、route、order 與 icon 的唯一 typed source。未知 route 會顯示真正的 404，不 redirect 到其他內容。Reload、bookmark、browser back 與 forward 都保留 URL 所代表的 destination。
 
+Cart Discount 的五組固定 Calculation Scenarios 以 `case=1..5` 表示；缺少或無效的 `case` 會正規化為 scenario one。URL 只代表目前選取的案例，不是持久化購物車。
+
 ## UI, theme, and accessibility
 
 Application UI 採用官方 shadcn preset `b0` 與 Base UI primitives。Desktop sidebar 可收合為 icon rail；mobile 使用 overlay drawer，支援 keyboard operation、focus management 與 navigation dismissal。
@@ -65,7 +67,7 @@ Shared UI copy 使用繁體中文，document language 是 `zh-Hant`。Browser te
 
 - `src/app`：application bootstrap、providers、routing、theme startup 與 global styles。
 - `src/widgets`：跨 route 的 Challenge shell composition。
-- `src/pages`：Challenge Overview 與兩個 Challenge 的薄 page composition。
+- `src/pages`：Challenge Overview，以及各 Challenge 專用的 domain、data 與 page composition。
 - `src/shared`：reusable UI primitives、configuration、HTTP client、QueryClient 與 MSW browser boundary。
 
 TanStack Router route files 只負責 router integration 與 page adapters。Foundation 不建立沒有真實責任的 `features` 或 `entities`，也不把 Challenge-specific composition 放進 `shared`。
@@ -83,7 +85,7 @@ TanStack Router route files 只負責 router integration 與 page adapters。Fou
 VITE_API_MODE=remote pnpm dev
 ```
 
-目前沒有 business endpoints 或 handlers。未來需要 persistence 的 Challenge 使用 `MSW handler → repository → Dexie → IndexedDB`，且各自擁有 database、schema 與 migrations；logic-only 的 Cart Discount Challenge 不建立 database。
+Product Management 在 mock mode 使用 `MSW handler → repository → Dexie → IndexedDB`，並擁有自己的 database、schema 與 fixtures。logic-only 的 Cart Discount Challenge 不註冊 endpoint 或 handler，也不建立 database。
 
 ## Git hooks
 
@@ -95,11 +97,11 @@ Hooks 只委派 `package.json` 的穩定 scripts，不維護第二份 quality co
 
 ## Agent workflow
 
-Repository-level instructions 在 `AGENTS.md`。Local Markdown spec 與 implementation tickets 位於 `.scratch/challenge-foundation/`；tracker、triage 與 domain documentation conventions 位於 `docs/agents/`。
+Repository-level instructions 在 `AGENTS.md`。Local Markdown spec 與 implementation tickets 依 Challenge 位於 `.scratch/`；tracker、triage 與 domain documentation conventions 位於 `docs/agents/`。
 
 ## Explicit non-goals
 
-- Product CRUD、product persistence 或 business API。
-- Product、Category、Cart 或 Discount models、schemas、fixtures、handlers、repositories 與 Dexie tables。
-- Cart Discount calculation behavior 或 UI。
+- 可編輯 Cart、商品增減、quantity editing、promo code、Shipping、Taxes、payment 或 Checkout。
+- Cart Discount 的 API、server、MSW handler、repository 或任何 persistence。
+- 在 Product Management 與 Cart Discount 之間共享 Product、Category、repository、fixture 或 business logic。
 - SSR、server runtime、backend、CI、deployment configuration、legacy browser support、speculative polyfills 或 coverage percentage threshold。

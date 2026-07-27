@@ -115,7 +115,7 @@ test("unknown Challenge slugs and unknown routes show a real not-found state", a
   for (const path of invalidPaths) {
     await page.goto(path);
 
-    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect.poll(() => new URL(page.url()).pathname).toBe(path);
     await expect(page).toHaveTitle("找不到頁面 | Challenge 29f123c");
     await expect(page.getByRole("heading", { level: 1, name: "找不到頁面" })).toHaveCount(1);
     await expect(page.getByRole("link", { name: "返回首頁" })).toBeVisible();

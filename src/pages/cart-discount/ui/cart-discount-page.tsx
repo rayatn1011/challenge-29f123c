@@ -70,6 +70,33 @@ export function CartDiscountPage({ scenarioId, onScenarioChange }: CartDiscountP
               ))}
             </ToggleGroup>
           </div>
+          <Alert>
+            <AlertTitle className="mb-2">折扣規則</AlertTitle>
+            <AlertDescription className="text-pretty">
+              <ol className="flex list-decimal flex-col gap-2 pl-5 marker:text-muted-foreground">
+                <li>
+                  <span className="font-medium text-foreground">滿額折扣</span>
+                  ：消費滿 10,000 元，整筆訂單打 9 折
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">分類折扣</span>
+                  ：根據商品類別套用不同折扣
+                  <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5 marker:text-muted-foreground">
+                    <li>{categoryCopy.electronics}：買 2 件以上，該類別商品打 85 折</li>
+                    <li>{categoryCopy.clothing}：買 3 件以上，該類別商品打 8 折</li>
+                    <li>{categoryCopy.books}：買 5 件以上，該類別商品打 7 折</li>
+                  </ul>
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">折扣不可疊加</span>
+                  ：每個商品只能套用一種折扣（選擇最優惠的）
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">優先順序由高到低</span>
+                </li>
+              </ol>
+            </AlertDescription>
+          </Alert>
         </div>
 
         {outcome.status === "failure" ? (
@@ -86,7 +113,10 @@ export function CartDiscountPage({ scenarioId, onScenarioChange }: CartDiscountP
                 return (
                   <li key={detail.productId}>
                     {index > 0 ? <Separator /> : null}
-                    <article className="grid grid-cols-[auto_1fr] gap-4 py-5 sm:grid-cols-[auto_1fr_auto]">
+                    <article
+                      aria-label={`${detail.productName} 折扣明細`}
+                      className="grid grid-cols-[auto_1fr] gap-4 py-5 sm:grid-cols-[auto_1fr_auto]"
+                    >
                       <CartDiscountFallbackImage alt={detail.productName} />
                       <div className="flex min-w-0 flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-2">
