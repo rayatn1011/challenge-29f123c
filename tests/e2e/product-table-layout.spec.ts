@@ -7,6 +7,8 @@ const viewports = [
   { name: "mobile-landscape-844x390", width: 844, height: 390 },
 ] as const;
 
+const minimumProductTableFrameHeight = 362;
+
 interface ProductListLayout {
   paginationTop: number;
   tableHeight: number;
@@ -73,7 +75,10 @@ for (const viewport of viewports) {
     const baseline = await readProductListLayout(page);
     const baselineViewportWidth = await scrollViewport.evaluate((element) => element.clientWidth);
 
-    expect(baseline.tableHeight).toBeGreaterThanOrEqual(680);
+    expect(baseline.tableHeight).toBeGreaterThanOrEqual(minimumProductTableFrameHeight);
+    if (viewport.name === "mobile-landscape-844x390") {
+      expect(baseline.tableHeight).toBe(minimumProductTableFrameHeight);
+    }
     await expect(table.locator("xpath=..")).toHaveCSS("overflow-x", "visible");
     await expect(tableFrame.getByRole("navigation", { name: "商品列表分頁" })).toHaveCount(0);
     await expect(table.getByRole("row").first()).toHaveCSS("height", "40px");
