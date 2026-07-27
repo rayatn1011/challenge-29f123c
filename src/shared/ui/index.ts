@@ -84,6 +84,7 @@ export {
   InputGroupText,
   InputGroupTextarea,
 } from "./input-group";
+export { Image, type ImageProps } from "./image";
 export { Input } from "./input";
 export { Label } from "./label";
 export {

@@ -34,6 +34,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  Image,
   Table,
   TableBody,
   TableCell,
@@ -50,6 +51,7 @@ import {
 
 import { productApi } from "../api/product-api";
 import { getStockStatus, type Category, type ProductDto } from "../model/product";
+import { productImageUrlSchema } from "../model/product-form";
 import {
   clearProductListConditions,
   hasProductFilters,
@@ -57,7 +59,6 @@ import {
   type ProductSort,
 } from "../model/product-query";
 import { ProductDeleteDialog, type ProductDeleteTarget } from "./product-delete-dialog";
-import { ProductImage } from "./product-image";
 import { ProductListPagination } from "./product-list-pagination";
 import type { ProductQueryChange } from "./product-list-query";
 import { ProductListToolbar, productStockStatusCopy } from "./product-list-toolbar";
@@ -83,14 +84,14 @@ function showMutationFailureToast() {
 }
 
 function ProductThumbnail({ product }: { product: ProductDto }) {
+  const imageUrl = product.images[0];
+
   return (
-    <ProductImage
-      key={product.images[0]}
+    <Image
       alt={product.name}
-      className="size-10 shrink-0 rounded-md object-cover"
-      fallbackClassName="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-      fallbackLabel={product.name}
-      src={product.images[0]}
+      className="size-10 shrink-0 rounded-md"
+      imgClassName="object-cover"
+      src={productImageUrlSchema.safeParse(imageUrl).success ? imageUrl : undefined}
     />
   );
 }

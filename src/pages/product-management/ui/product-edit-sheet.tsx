@@ -22,6 +22,7 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  Image,
   Input,
   Select,
   SelectContent,
@@ -53,7 +54,6 @@ import {
   productImageUrlSchema,
   type ProductFormValues,
 } from "../model/product-form";
-import { ProductImage } from "./product-image";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("zh-TW", {
   dateStyle: "medium",
@@ -129,13 +129,12 @@ function ProductImagePreview({ imageUrl }: { imageUrl: string }) {
 
   return (
     <div>
-      <ProductImage
+      <Image
         alt="商品圖片預覽"
-        canLoad={isValidUrl}
-        className="size-32 rounded-lg object-cover"
-        fallbackClassName="flex size-32 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+        className="size-32 rounded-lg block"
         fallbackLabel="商品圖片預覽無法顯示"
-        src={imageUrl}
+        imgClassName="object-cover"
+        src={isValidUrl ? imageUrl : undefined}
       />
     </div>
   );
@@ -302,7 +301,7 @@ export function ProductEditForm({
             }}
           />
           <FieldError errors={[errors.primaryImageUrl]} />
-          <ProductImagePreview key={previewImageUrl} imageUrl={previewImageUrl} />
+          <ProductImagePreview imageUrl={previewImageUrl} />
         </Field>
         <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field data-invalid={Boolean(errors.stock)}>
