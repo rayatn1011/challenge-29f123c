@@ -6,6 +6,16 @@ export {
   type CalculationScenarioId,
 } from "./model/calculation-scenario";
 export {
+  calculationScenarioCases,
+  calculationScenarioSearchSchema,
+  isCalculationScenarioSearchCanonical,
+  normalizeCalculationScenarioSearch,
+  toCalculationScenarioCase,
+  toCalculationScenarioId,
+  type CalculationScenarioCase,
+  type CalculationScenarioSearchParams,
+} from "./model/calculation-scenario-search";
+export {
   calculateCartDiscounts,
   discountCategories,
   type AppliedDiscount,

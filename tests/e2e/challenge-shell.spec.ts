@@ -36,7 +36,7 @@ test("desktop shell exposes fixed branding and both URL-derived Challenge destin
 
   await cartDiscount.click();
 
-  await expect(page).toHaveURL(/\/challenges\/cart-discount$/);
+  await expect(page).toHaveURL(/\/challenges\/cart-discount\?case=1$/);
   await expect(cartDiscount).toHaveAttribute("aria-current", "page");
   await expect(productManagement).not.toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1, name: "購物車折扣" })).toHaveCount(1);
@@ -165,7 +165,7 @@ test("mobile drawer manages focus and supports keyboard Challenge navigation", a
   await expect(cartDiscount).toBeFocused();
   await page.keyboard.press("Enter");
 
-  await expect(page).toHaveURL(/\/challenges\/cart-discount$/);
+  await expect(page).toHaveURL(/\/challenges\/cart-discount\?case=1$/);
   await expect(drawer).not.toBeVisible();
   await expect(drawerTrigger).toBeFocused();
 });

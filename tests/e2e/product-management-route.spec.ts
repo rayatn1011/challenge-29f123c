@@ -69,7 +69,7 @@ test("overview project list exposes both responsive pointer and keyboard destina
   await cartDiscount.focus();
   await expect(cartDiscount).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/challenges\/cart-discount$/);
+  await expect(page).toHaveURL(/\/challenges\/cart-discount\?case=1$/);
 });
 
 test("production preview serves both canonical Challenge routes with one page title", async ({
@@ -79,12 +79,12 @@ test("production preview serves both canonical Challenge routes with one page ti
     {
       route: "/challenges/product-management",
       title: "商品管理",
-      description: undefined,
+      content: "product-table",
     },
     {
       route: "/challenges/cart-discount",
       title: "購物車折扣",
-      description: "這是購物車折扣 Challenge 的正式入口。購物車折扣功能將在後續 Ticket 實作。",
+      content: "scenario-selector",
     },
   ] as const;
 
@@ -93,10 +93,10 @@ test("production preview serves both canonical Challenge routes with one page ti
 
     await expect(page).toHaveTitle(`${destination.title} | Challenge 29f123c`);
     await expect(page.getByRole("heading", { level: 1, name: destination.title })).toHaveCount(1);
-    if (destination.description === undefined) {
+    if (destination.content === "product-table") {
       await expect(page.getByRole("table", { name: "商品列表" })).toBeVisible();
     } else {
-      await expect(page.getByText(destination.description)).toBeVisible();
+      await expect(page.getByRole("group", { name: "計算案例" })).toBeVisible();
     }
     await expect(
       page.getByText(/Product Management Challenge|Cart Discount Challenge/),
@@ -129,7 +129,7 @@ test("reload and browser history preserve the Challenge represented by the URL",
   await page.goto("/challenges/cart-discount");
 
   await page.reload();
-  await expect(page).toHaveURL(/\/challenges\/cart-discount$/);
+  await expect(page).toHaveURL(/\/challenges\/cart-discount\?case=1$/);
   await expect(page.getByRole("heading", { name: "購物車折扣" })).toBeVisible();
 
   await page.goBack();
@@ -137,6 +137,6 @@ test("reload and browser history preserve the Challenge represented by the URL",
   await expect(page.getByRole("heading", { name: "商品管理" })).toBeVisible();
 
   await page.goForward();
-  await expect(page).toHaveURL(/\/challenges\/cart-discount$/);
+  await expect(page).toHaveURL(/\/challenges\/cart-discount\?case=1$/);
   await expect(page.getByRole("heading", { name: "購物車折扣" })).toBeVisible();
 });

@@ -24,7 +24,7 @@ export function ChallengeNavigation({ onNavigate }: ChallengeNavigationProps) {
               <SidebarMenuButton
                 render={
                   <Link
-                    activeOptions={{ exact: true }}
+                    activeOptions={{ exact: true, includeSearch: false }}
                     activeProps={{ "aria-current": "page", "data-active": "" }}
                     onClick={onNavigate}
                     to={challenge.route}

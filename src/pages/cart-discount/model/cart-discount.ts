@@ -59,6 +59,7 @@ export interface CalculationFailure {
 
 export type CalculationOutcome = CalculationSuccess | CalculationFailure;
 
+// Keep intermediate money exact and round discounted unit prices to whole NT dollars.
 const MoneyBigNumber = BigNumber.clone({
   ROUNDING_MODE: BigNumber.ROUND_HALF_UP,
 });
@@ -105,6 +106,7 @@ const fullAmountRule = {
   rate: new MoneyBigNumber("0.9"),
 } as const;
 
+// Lower values win only when two candidates produce the same final subtotal.
 const discountPriorities = {
   full_amount: 0,
   category: 1,
@@ -149,6 +151,7 @@ function createUniformCandidate(
 const discountRules: readonly DiscountRule[] = [
   {
     apply({ originalTotal, originalPrice, quantity }) {
+      // The full-amount threshold is based on the original total of the entire cart.
       if (originalTotal.isLessThan(fullAmountRule.threshold)) {
         return undefined;
       }
@@ -165,6 +168,7 @@ const discountRules: readonly DiscountRule[] = [
   {
     apply({ category, categoryQuantity, originalPrice, quantity }) {
       const categoryRule = categoryRules[category];
+      // Category eligibility aggregates quantities across all products in that category.
       if (categoryQuantity.isLessThan(categoryRule.threshold)) {
         return undefined;
       }
@@ -188,6 +192,7 @@ function getCandidateSubtotal(candidate: DiscountCandidate) {
   );
 }
 
+// Compare actual line totals rather than rates so rules may allocate units at different prices.
 function selectBestDiscount(candidates: readonly DiscountCandidate[]) {
   return candidates.reduce((best, candidate) => {
     const candidateSubtotal = getCandidateSubtotal(candidate);
@@ -235,6 +240,13 @@ function isSafePublicMoney(value: BigNumber) {
   );
 }
 
+/**
+ * Calculates the best discount for each cart line after validating the catalog and cart.
+ *
+ * Monetary calculations stay exact internally and are exposed as numbers only when every
+ * resulting amount is a non-negative safe integer. Invalid input is returned as a failure
+ * outcome instead of throwing.
+ */
 export function calculateCartDiscounts(
   products: readonly DiscountProduct[],
   cart: readonly CartItem[],
@@ -280,6 +292,7 @@ export function calculateCartDiscounts(
     };
   }
 
+  // Collect category quantities before evaluating lines because eligibility spans products.
   const categoryQuantities = new Map<DiscountCategory, BigNumber>();
 
   const resolvedItems = cart.map((item) => {
@@ -332,6 +345,7 @@ export function calculateCartDiscounts(
         }
       }
 
+      // Every line includes the no-discount candidate, so selection always has a safe fallback.
       const bestDiscount = selectBestDiscount(candidates);
       const finalPrice = bestDiscount.allocations[0]!.finalPrice;
       const finalSubtotal = getCandidateSubtotal(bestDiscount);
@@ -371,6 +385,7 @@ export function calculateCartDiscounts(
     ),
   ];
 
+  // Guard the number-based public API before converting away from exact BigNumber values.
   if (exactAmounts.some((amount) => !isSafePublicMoney(amount))) {
     return {
       status: "failure",
@@ -437,6 +452,10 @@ export interface DiscountRuleTestResult {
   finalSubtotal: number;
 }
 
+/**
+ * Adapts allocation-based test rules to the internal candidate model without exposing
+ * BigNumber or production rule implementation details through the test seam.
+ */
 export function evaluateDiscountRuleForTesting(
   input: DiscountRuleTestInput,
   rule: DiscountRuleTestAdapter,
