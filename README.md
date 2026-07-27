@@ -1,107 +1,159 @@
 # Challenge 29f123c
 
-這個 repository 是 Product Management Challenge 與 Cart Discount Challenge 共用的 browser-only SPA。它提供可重現的 runtime、Challenge Overview、routing、Feature-Sliced Design（FSD）邊界、responsive shell、theme、validated data bootstrap 與 local quality workflow。
+兩項前端挑戰的完整實作：一個可操作的商品管理系統，以及一個可擴充、可驗證的購物車折扣計算模組。
 
-Product Management 透過 MSW mock API 與獨立 IndexedDB repository 提供可持續的商品管理流程。Cart Discount 則提供完全 client-side 的計算與 review surface，其 calculation Module 同步且無 I/O；它不使用 API、MSW handler、repository、localStorage 或 IndexedDB，選取的 Calculation Scenario 只存在 URL，Cart 資料不做 persistence。
+本專案是 browser-only SPA，從同一個首頁進入兩項挑戰。完整需求可參考 [CHALLENGE.md](./CHALLENGE.md)。
 
-## Runtime and installation
+## 挑戰成果
 
-- Node.js：`24.18.0`（見 `.node-version`；`package.json` 接受 `>=24.18.0 <25`）
-- pnpm：`11.17.0`（由 `packageManager` 與 engines 固定）
+### 商品管理系統
 
-請先用 Node version manager 啟用 `.node-version` 宣告的版本，確認 `node --version` 與 `pnpm --version`，再安裝 dependencies：
+目標是建立貼近真實後台工作流程的商品管理介面，並以模擬 API 保留日後替換資料來源的邊界。
+
+已完成：
+
+- 商品列表與每頁 10／20／50 筆的分頁
+- 商品名稱即時搜尋
+- 分類、價格區間與庫存狀態篩選
+- 價格、庫存與銷量排序
+- 商品編輯與單筆刪除
+- 批次上架、下架與刪除
+- 空資料、錯誤、載入與操作回饋狀態
+- Responsive desktop sidebar 與 mobile drawer
+
+實作上以 TanStack Router 的 search params 保存查詢狀態，讓搜尋、篩選、排序與分頁可以透過 URL 重現。預設資料模式由 MSW 模擬 HTTP API，repository 再透過 Dexie 將 fixtures 與操作結果保存至 IndexedDB。
+
+驗證涵蓋 query model、repository、API contract、主要操作流程、responsive layout，以及 production preview 下的 reload、back／forward 與錯誤生命週期。
+
+### 購物車折扣
+
+目標是計算購物車原價、折扣後金額與逐項明細；折扣不可疊加，同時符合多項規則時必須選擇實際結帳金額最低的方案。
+
+已完成：
+
+- 滿額九折
+- 電子商品、服飾與書籍的分類數量折扣
+- 每項商品的原價、折扣類型、折扣率、折後單價與小計明細
+- 重複識別碼、未知商品、非法價格、非法數量與安全整數邊界驗證
+- 五組固定案例的檢視介面
+
+核心計算是同步、無 I/O 的 client-side module。金額中間值使用 BigNumber，規則各自產生候選結果，再依實際小計選出最佳折扣；若小計相同才使用明確的優先順序。公開結果只在所有金額都是非負安全整數時回傳。
+
+挑戰核心只要求折扣邏輯；專案額外提供檢視介面，方便逐項檢查五組案例，但 UI 不參與計算規則。
+
+## 畫面預覽
+
+商品管理系統提供搜尋、篩選、排序、分頁與批次操作：
+
+![商品管理系統的工具列、商品表格與批次操作介面](./docs/images/readme/product-management.png)
+
+購物車折扣頁面呈現案例、計算摘要與逐項折扣明細：
+
+![購物車折扣案例的計算摘要與折扣明細](./docs/images/readme/cart-discount.png)
+
+## 技術與架構
+
+### UI
+
+- React、Vite、TypeScript
+- TanStack Router、TanStack Query、TanStack Table
+- Tailwind CSS、shadcn、Base UI
+- React Hook Form、Zod
+
+### 資料與邊界
+
+- MSW 模擬 browser HTTP API
+- Ky 封裝 remote／mock 共用的 HTTP client
+- Dexie 與 IndexedDB 保存商品資料
+- BigNumber 維持折扣計算的金額精度
+- Zod 驗證環境設定、URL search params 與資料邊界
+
+### 品質
+
+- Oxfmt、type-aware Oxlint、TypeScript
+- Steiger 檢查 Feature-Sliced Design 邊界
+- Vitest Node tests
+- Vitest Browser Mode + Playwright
+- Standalone Playwright production-preview E2E
+
+專案依 Feature-Sliced Design 分配責任：
+
+```text
+src/
+├── app/       # application bootstrap、providers、routing、global styles
+├── pages/     # Overview 與兩項挑戰的 domain、data、UI composition
+├── widgets/   # 跨頁共用的 Challenge shell
+└── shared/    # UI primitives、configuration、HTTP 與 mock boundary
+
+tests/
+└── e2e/       # production-preview browser scenarios
+```
+
+TanStack Router 的 route files 維持為薄 adapter；挑戰專屬的模型、資料與 UI composition 留在對應的 `pages` slice。
+
+## 關鍵工程決策
+
+- **API contract 不綁定資料來源**：Product Management 的 UI 只依賴一致的 HTTP contract；`VITE_API_MODE=mock | remote` 決定由 MSW 回應，或交給相容的 remote backend。
+- **URL 是查詢狀態的來源**：商品搜尋、篩選、排序與分頁都可 bookmark、reload，並跟隨 browser back／forward。
+- **IndexedDB 模擬持續性操作**：mock repository 不只回傳靜態陣列，編輯、狀態切換與刪除會反映在後續查詢。
+- **折扣比較實際金額**：規則先產生候選結果，再比較折後小計，不以折扣率大小推測最佳方案。
+- **Production preview 是整合邊界**：E2E 會 build 並啟動多組 preview，驗證預設 mock、明確 mock、remote 與非法環境設定。
+
+## 快速開始
+
+需要 Node.js `24.18.0` 與 pnpm `11.17.0`。
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-安裝時的 `prepare` script 會設定 Husky Git hooks。若 dependencies 已存在但 hooks 尚未啟用，可執行：
+啟動後可從 `/` 選擇挑戰，也可直接開啟：
 
-```sh
-pnpm prepare
-```
+- `/challenges/product-management`
+- `/challenges/cart-discount?case=1`
 
-## Commands
-
-| Command              | Responsibility                                                        |
-| -------------------- | --------------------------------------------------------------------- |
-| `pnpm dev`           | 啟動 Vite development server                                          |
-| `pnpm build`         | 執行 TypeScript typecheck 並建立 production build                     |
-| `pnpm preview`       | 預覽既有 production build                                             |
-| `pnpm format`        | 以 Oxfmt 寫入格式化結果                                               |
-| `pnpm format:check`  | 以 Oxfmt 檢查 formatting                                              |
-| `pnpm lint`          | 以 type-aware Oxlint 檢查 code                                        |
-| `pnpm fsd:check`     | 以 Steiger 檢查 FSD boundaries                                        |
-| `pnpm typecheck`     | 執行 authoritative TypeScript typecheck                               |
-| `pnpm test`          | 執行 Vitest Node tests                                                |
-| `pnpm test:browser`  | 以 headless Chromium 執行 Vitest Browser Mode smoke tests             |
-| `pnpm test:coverage` | 產生 Node test coverage report；不設定 percentage threshold           |
-| `pnpm test:e2e`      | 對 production preview 執行 standalone Playwright Chromium E2E         |
-| `pnpm check`         | 執行 format、lint、FSD、typecheck、Vitest Node 與 Browser Mode checks |
-
-`pnpm test:e2e` 會自行建立並啟動 production previews，不需要預先執行 `pnpm build` 或 `pnpm preview`。
-
-## Routes and navigation
-
-正式 routes：
-
-- `/`：Challenge Overview
-- `/challenges/product-management`：Product Management Challenge
-- `/challenges/cart-discount`：Cart Discount Challenge
-
-Overview 以 responsive project index 同時呈現兩個入口。Sidebar 固定顯示兩個 Challenge destinations，品牌連結返回 Overview；目前 destination 與 active state 完全由 URL 推導。
-
-`challengeRegistry` 是 title、summary、route、order 與 icon 的唯一 typed source。未知 route 會顯示真正的 404，不 redirect 到其他內容。Reload、bookmark、browser back 與 forward 都保留 URL 所代表的 destination。
-
-Cart Discount 的五組固定 Calculation Scenarios 以 `case=1..5` 表示；缺少或無效的 `case` 會正規化為 scenario one。URL 只代表目前選取的案例，不是持久化購物車。
-
-## UI, theme, and accessibility
-
-Application UI 採用官方 shadcn preset `b0` 與 Base UI primitives。Desktop sidebar 可收合為 icon rail；mobile 使用 overlay drawer，支援 keyboard operation、focus management 與 navigation dismissal。
-
-Theme selector 提供 `light | dark | system`，由 `next-themes` 單獨管理並保存合法 preference。Resolved dark appearance 使用 document root `.dark` class；invalid stored preference 安全回復為 `system`。
-
-Shared UI copy 使用繁體中文，document language 是 `zh-Hant`。Browser tests 以 role、accessible name、label 與 visible text 為主要 selectors。
-
-## FSD responsibilities
-
-- `src/app`：application bootstrap、providers、routing、theme startup 與 global styles。
-- `src/widgets`：跨 route 的 Challenge shell composition。
-- `src/pages`：Challenge Overview，以及各 Challenge 專用的 domain、data 與 page composition。
-- `src/shared`：reusable UI primitives、configuration、HTTP client、QueryClient 與 MSW browser boundary。
-
-TanStack Router route files 只負責 router integration 與 page adapters。Foundation 不建立沒有真實責任的 `features` 或 `entities`，也不把 Challenge-specific composition 放進 `shared`。
-
-## API mode, MSW, and IndexedDB direction
-
-`VITE_API_MODE` 接受：
-
-- `mock`：預設值。Development、production build 與 production preview 都會啟動 MSW browser worker；application 等待 worker ready 後才 render。
-- `remote`：不啟動 MSW worker，保留未來連接 remote API 的選項。
-
-例如：
+Product Management 預設使用 mock mode。若已有符合相同 contract 的後端，可以切換：
 
 ```sh
 VITE_API_MODE=remote pnpm dev
 ```
 
-Product Management 在 mock mode 使用 `MSW handler → repository → Dexie → IndexedDB`，並擁有自己的 database、schema 與 fixtures。logic-only 的 Cart Discount Challenge 不註冊 endpoint 或 handler，也不建立 database。
+## 常用指令
 
-## Git hooks
+| 指令                 | 用途                                                       |
+| -------------------- | ---------------------------------------------------------- |
+| `pnpm check`         | 格式、lint、FSD、型別、Node tests 與 Browser Mode 綜合檢查 |
+| `pnpm build`         | 執行 TypeScript typecheck 並建立 production build          |
+| `pnpm test`          | 執行 Vitest Node tests                                     |
+| `pnpm test:browser`  | 以 headless Chromium 執行 Vitest Browser Mode tests        |
+| `pnpm test:coverage` | 產生 Node test coverage report                             |
+| `pnpm test:e2e`      | 對 production previews 執行 standalone Playwright E2E      |
+| `pnpm preview`       | 預覽既有 production build                                  |
 
-- `pre-commit`：格式化 staged files，再執行完整 local checks。
-- `commit-msg`：以 `@commitlint/config-conventional` 驗證 Conventional Commit。
-- `pre-push`：執行 production-preview headless Chromium E2E。
+其他開發指令：
 
-Hooks 只委派 `package.json` 的穩定 scripts，不維護第二份 quality commands。
+| 指令                | 用途                           |
+| ------------------- | ------------------------------ |
+| `pnpm format`       | 寫入 Oxfmt 格式化結果          |
+| `pnpm format:check` | 檢查 formatting                |
+| `pnpm lint`         | 執行 type-aware Oxlint         |
+| `pnpm fsd:check`    | 以 Steiger 檢查 FSD boundaries |
+| `pnpm typecheck`    | 執行 TypeScript typecheck      |
 
-## Agent workflow
+Git hooks 會在提交前執行 staged formatting、靜態分析、型別與測試檢查，並在 push 前執行 production-preview E2E。
 
-Repository-level instructions 在 `AGENTS.md`。Local Markdown spec 與 implementation tickets 依 Challenge 位於 `.scratch/`；tracker、triage 與 domain documentation conventions 位於 `docs/agents/`。
+## 測試策略
 
-## Explicit non-goals
+- **Node tests**：驗證商品 query、repository、環境設定與折扣計算等不需要瀏覽器的行為。
+- **Browser Mode**：在真實 Chromium 中驗證表單、圖片、toast、theme 與 route lifecycle 等元件整合。
+- **Production-preview E2E**：以 build 後的應用程式驗證使用者流程、瀏覽器導覽、responsive 狀態，以及不同 API mode 的啟動結果。
 
-- 可編輯 Cart、商品增減、quantity editing、promo code、Shipping、Taxes、payment 或 Checkout。
-- Cart Discount 的 API、server、MSW handler、repository 或任何 persistence。
-- 在 Product Management 與 Cart Discount 之間共享 Product、Category、repository、fixture 或 business logic。
-- SSR、server runtime、backend、CI、deployment configuration、legacy browser support、speculative polyfills 或 coverage percentage threshold。
+`pnpm test:e2e` 會自行建立並啟動 production previews，不需要預先執行 `pnpm build` 或 `pnpm preview`。
+
+## 限制與延伸方式
+
+- Repository 不包含 remote backend；`remote` mode 需要相容的 Product Management API。
+- Cart Discount 保持同步且無 I/O，不註冊 endpoint、repository 或 persistence；新增規則時只需實作新的候選規則，既有的最佳方案選擇流程不需改動。
+- Cart 頁面是計算案例的檢視介面，不包含商品增減、promo code、shipping、tax、payment 或 checkout。
+- 本專案是 browser-only SPA，不包含 SSR 或 server runtime。
