@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { debounce } from "es-toolkit/function";
 import { XIcon } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import {
@@ -59,6 +60,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat("zh-TW", {
   timeStyle: "short",
   hour12: false,
 });
+const productImagePreviewDebounceMs = 500;
 
 function toProductFormValues(product: ProductDto): ProductFormValues {
   return {
@@ -139,61 +141,6 @@ function ProductImagePreview({ imageUrl }: { imageUrl: string }) {
   );
 }
 
-function ProductSwitcher({
-  activeProductId,
-  disabled,
-  onProductChange,
-  products,
-  triggerRef,
-}: {
-  activeProductId: number;
-  disabled: boolean;
-  onProductChange: (productId: number) => void;
-  products: readonly ProductDto[];
-  triggerRef: RefObject<HTMLButtonElement | null>;
-}) {
-  const items = products.map(({ id, name }) => ({
-    label: name,
-    value: String(id),
-  }));
-
-  return (
-    <FieldGroup className="px-4">
-      <Field data-disabled={disabled}>
-        <FieldLabel htmlFor="product-switcher">切換商品</FieldLabel>
-        <Select
-          items={items}
-          value={String(activeProductId)}
-          disabled={disabled}
-          onValueChange={(value) => {
-            if (value !== null && value !== String(activeProductId)) {
-              onProductChange(Number(value));
-            }
-          }}
-        >
-          <SelectTrigger
-            ref={triggerRef}
-            id="product-switcher"
-            aria-label="切換商品"
-            className="w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-    </FieldGroup>
-  );
-}
-
 export function ProductEditForm({
   categories,
   isPending = false,
@@ -217,17 +164,24 @@ export function ProductEditForm({
     handleSubmit,
     register,
     reset,
-    watch,
   } = useForm<ProductFormValues>({
     defaultValues: toProductFormValues(product),
     mode: "onChange",
     resolver: zodResolver(productFormSchema),
   });
-  const imageUrl = watch("primaryImageUrl");
+  const [previewImageUrl, setPreviewImageUrl] = useState(product.images[0] ?? "");
+  const updateImagePreview = useMemo(
+    () =>
+      debounce((imageUrl: string) => setPreviewImageUrl(imageUrl), productImagePreviewDebounceMs),
+    [],
+  );
+  const imageUrlInput = register("primaryImageUrl");
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+
+  useEffect(() => () => updateImagePreview.cancel(), [updateImagePreview]);
 
   return (
     <form
@@ -337,10 +291,18 @@ export function ProductEditForm({
             id="product-image-url"
             type="url"
             aria-invalid={Boolean(errors.primaryImageUrl)}
-            {...register("primaryImageUrl")}
+            {...imageUrlInput}
+            onBlur={(event) => {
+              void imageUrlInput.onBlur(event);
+              updateImagePreview.flush();
+            }}
+            onChange={(event) => {
+              void imageUrlInput.onChange(event);
+              updateImagePreview(event.currentTarget.value);
+            }}
           />
           <FieldError errors={[errors.primaryImageUrl]} />
-          <ProductImagePreview key={imageUrl} imageUrl={imageUrl} />
+          <ProductImagePreview key={previewImageUrl} imageUrl={previewImageUrl} />
         </Field>
         <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field data-invalid={Boolean(errors.stock)}>
@@ -418,28 +380,22 @@ export function ProductEditForm({
 
 interface ProductEditSheetProps {
   categories: readonly Category[];
-  products: readonly ProductDto[];
   productId: number | null;
   onProductIdChange: (productId: number | null) => void;
 }
 
 export function ProductEditSheet({
   categories,
-  products,
   productId,
   onProductIdChange,
 }: ProductEditSheetProps) {
   const queryClient = useQueryClient();
-  const [activeProductId, setActiveProductId] = useState<number | null>(productId);
   const [isDirty, setIsDirty] = useState(false);
   const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
-  const [pendingProductId, setPendingProductId] = useState<number | null>(null);
-  const productSwitcherTriggerRef = useRef<HTMLButtonElement>(null);
-  const confirmationReturnFocusRef = useRef<HTMLElement | null>(null);
   const product = useQuery({
-    queryKey: ["product-management", "products", "detail", activeProductId],
-    queryFn: () => productApi.get(activeProductId!),
-    enabled: activeProductId !== null,
+    queryKey: ["product-management", "products", "detail", productId],
+    queryFn: () => productApi.get(productId!),
+    enabled: productId !== null,
     refetchOnMount: "always",
     retry: false,
   });
@@ -449,31 +405,13 @@ export function ProductEditSheet({
     mutateAsync: updateProduct,
     reset: resetUpdateProduct,
   } = useMutation({
-    mutationFn: (values: ProductFormValues) => productApi.update(activeProductId!, values),
+    mutationFn: (values: ProductFormValues) => productApi.update(productId!, values),
   });
-
-  useEffect(() => {
-    if (productId === null || productId === activeProductId) {
-      return;
-    }
-
-    if (activeProductId !== null && isDirty) {
-      setPendingProductId(productId);
-      setDiscardConfirmationOpen(true);
-      return;
-    }
-
-    setIsDirty(false);
-    resetUpdateProduct();
-    setActiveProductId(productId);
-  }, [activeProductId, isDirty, productId, resetUpdateProduct]);
 
   function closeWithoutConfirmation() {
     setDiscardConfirmationOpen(false);
-    setPendingProductId(null);
     setIsDirty(false);
     resetUpdateProduct();
-    setActiveProductId(null);
     onProductIdChange(null);
   }
 
@@ -483,8 +421,6 @@ export function ProductEditSheet({
     }
 
     if (isDirty) {
-      confirmationReturnFocusRef.current = null;
-      setPendingProductId(null);
       setDiscardConfirmationOpen(true);
       return;
     }
@@ -492,30 +428,8 @@ export function ProductEditSheet({
     closeWithoutConfirmation();
   }
 
-  function handleDiscardConfirmationChange(open: boolean) {
-    setDiscardConfirmationOpen(open);
-
-    if (!open && pendingProductId !== null) {
-      onProductIdChange(activeProductId);
-      setPendingProductId(null);
-    }
-  }
-
-  function discardChanges() {
-    if (pendingProductId === null) {
-      closeWithoutConfirmation();
-      return;
-    }
-
-    setDiscardConfirmationOpen(false);
-    setIsDirty(false);
-    resetUpdateProduct();
-    setActiveProductId(pendingProductId);
-    setPendingProductId(null);
-  }
-
   return (
-    <Sheet open={activeProductId !== null} onOpenChange={handleOpenChange}>
+    <Sheet open={productId !== null} onOpenChange={handleOpenChange}>
       <SheetContent
         showCloseButton={false}
         className="overflow-y-auto data-[side=right]:w-[calc(100%-1rem)] sm:max-w-xl"
@@ -542,18 +456,6 @@ export function ProductEditSheet({
             <TooltipContent>關閉編輯商品</TooltipContent>
           </Tooltip>
         </SheetHeader>
-        {activeProductId === null ? null : (
-          <ProductSwitcher
-            activeProductId={activeProductId}
-            disabled={isUpdatePending}
-            onProductChange={(nextProductId) => {
-              confirmationReturnFocusRef.current = productSwitcherTriggerRef.current;
-              onProductIdChange(nextProductId);
-            }}
-            products={products}
-            triggerRef={productSwitcherTriggerRef}
-          />
-        )}
         {product.isFetching ? (
           <ProductEditLoading />
         ) : product.isError ? (
@@ -588,15 +490,15 @@ export function ProductEditSheet({
           />
         ) : null}
       </SheetContent>
-      <AlertDialog open={discardConfirmationOpen} onOpenChange={handleDiscardConfirmationChange}>
-        <AlertDialogContent finalFocus={() => confirmationReturnFocusRef.current}>
+      <AlertDialog open={discardConfirmationOpen} onOpenChange={setDiscardConfirmationOpen}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>捨棄未儲存的變更？</AlertDialogTitle>
             <AlertDialogDescription>目前的變更尚未儲存。離開後將無法復原。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>繼續編輯</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={discardChanges}>
+            <AlertDialogAction variant="destructive" onClick={closeWithoutConfirmation}>
               捨棄變更
             </AlertDialogAction>
           </AlertDialogFooter>

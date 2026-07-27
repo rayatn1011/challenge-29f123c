@@ -21,6 +21,23 @@ async function openIphoneEditSheet(page: Page) {
   return page.getByRole("dialog", { name: "編輯商品" });
 }
 
+async function openIphoneEditSheetWithImagePreview(page: Page, initialVersion: string) {
+  await page.goto("/challenges/product-management");
+  await resetProductCatalog(page);
+  const previewOrigin = getPreviewOrigin(previewScenarios.defaultMock);
+  const initialImageUrl = `${previewOrigin}/__e2e__/image?version=${initialVersion}`;
+  await expect(
+    updateProductThroughApi(page, 1, { primaryImageUrl: initialImageUrl }),
+  ).resolves.toBe(200);
+
+  const sheet = await openIphoneEditSheet(page);
+  const imageUrl = sheet.getByRole("textbox", { name: "商品圖片網址" });
+  const preview = sheet.getByRole("img", { name: "商品圖片預覽" });
+  await expect(preview).toHaveAttribute("src", initialImageUrl);
+
+  return { imageUrl, initialImageUrl, preview, previewOrigin, sheet };
+}
+
 test("Edit row action reloads the latest Product and renders the complete edit Sheet", async ({
   page,
 }) => {
@@ -31,6 +48,7 @@ test("Edit row action reloads the latest Product and renders the complete edit S
   await expect(page.getByLabel("載入商品詳情")).toBeVisible();
 
   await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("combobox", { name: "切換商品" })).toHaveCount(0);
   await expect(sheet.getByRole("textbox", { name: "商品名稱" })).toHaveValue("iPhone 15 Pro");
   await expect(sheet.getByRole("textbox", { name: "商品描述" })).toHaveValue(
     "Apple 最新旗艦手機，搭載 A17 Pro 晶片",
@@ -84,13 +102,13 @@ test("saving is non-optimistic, prevents duplicates, refreshes the list, and per
 });
 
 test("Image URL validation drives a live preview with a fixed fallback", async ({ page }) => {
-  await page.goto("/challenges/product-management");
+  const { imageUrl, initialImageUrl, preview, previewOrigin, sheet } =
+    await openIphoneEditSheetWithImagePreview(page, "initial");
+  const nextImageUrl = `${previewOrigin}/__e2e__/image?version=next`;
 
-  const sheet = await openIphoneEditSheet(page);
-  const imageUrl = sheet.getByRole("textbox", { name: "商品圖片網址" });
-  await imageUrl.fill(`${getPreviewOrigin(previewScenarios.defaultMock)}/__e2e__/image`);
-
-  const preview = sheet.getByRole("img", { name: "商品圖片預覽" });
+  await imageUrl.fill(nextImageUrl);
+  await expect(preview).toHaveAttribute("src", initialImageUrl);
+  await expect(preview).toHaveAttribute("src", nextImageUrl);
   await expect(preview).toBeVisible();
   await expect(preview).toHaveJSProperty("naturalWidth", 1);
   expect(await preview.boundingBox()).toMatchObject({ width: 128, height: 128 });
@@ -100,6 +118,18 @@ test("Image URL validation drives a live preview with a fixed fallback", async (
   const fallback = sheet.getByRole("img", { name: "商品圖片預覽無法顯示" });
   await expect(fallback).toBeVisible();
   expect(await fallback.boundingBox()).toMatchObject({ width: 128, height: 128 });
+});
+
+test("leaving the Image URL field applies the pending preview immediately", async ({ page }) => {
+  const { imageUrl, preview, previewOrigin } = await openIphoneEditSheetWithImagePreview(
+    page,
+    "blur-initial",
+  );
+  const nextImageUrl = `${previewOrigin}/__e2e__/image?version=blur-next`;
+
+  await imageUrl.fill(nextImageUrl);
+  await imageUrl.blur();
+  await expect(preview).toHaveAttribute("src", nextImageUrl, { timeout: 250 });
 });
 
 test("detail failure keeps the Sheet actionable and retries the latest Product", async ({
@@ -197,54 +227,6 @@ test("dirty changes guard the close button, Escape, and overlay dismissal", asyn
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole("button", { name: "捨棄變更" }).click();
   await expect(sheet).toBeHidden();
-});
-
-test("Sheet switches to fresh Product detail and guards dirty Product changes", async ({
-  page,
-}) => {
-  await page.goto("/challenges/product-management");
-  await resetProductCatalog(page);
-  await expect(
-    updateProductThroughApi(page, 2, { name: "API 中最新的 AirPods Pro" }),
-  ).resolves.toBe(200);
-
-  const sheet = await openIphoneEditSheet(page);
-  const productSwitcher = sheet.getByRole("combobox", { name: "切換商品" });
-  const productName = sheet.getByRole("textbox", { name: "商品名稱" });
-
-  await expect(productName).toHaveValue("iPhone 15 Pro");
-  await productSwitcher.click();
-  await page.getByRole("option", { name: "AirPods Pro", exact: true }).click();
-  await expect(page.getByLabel("載入商品詳情")).toBeVisible();
-  await expect(productName).toHaveValue("API 中最新的 AirPods Pro");
-
-  await productName.fill("尚未儲存的 AirPods 名稱");
-  await productSwitcher.click();
-  await page.getByRole("option", { name: "iPhone 15 Pro", exact: true }).click();
-
-  const confirmation = page.getByRole("alertdialog", { name: "捨棄未儲存的變更？" });
-  const continueEditing = confirmation.getByRole("button", { name: "繼續編輯" });
-  await expect(confirmation).toBeVisible();
-  await expect(continueEditing).toBeFocused();
-  await continueEditing.click();
-  await expect(productName).toHaveValue("尚未儲存的 AirPods 名稱");
-  await expect(productSwitcher).toContainText("AirPods Pro");
-  await expect(productSwitcher).toBeFocused();
-
-  await productSwitcher.click();
-  await page.getByRole("option", { name: "iPhone 15 Pro", exact: true }).click();
-  await expect(confirmation).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(confirmation).toBeHidden();
-  await expect(productName).toHaveValue("尚未儲存的 AirPods 名稱");
-  await expect(productSwitcher).toContainText("AirPods Pro");
-  await expect(productSwitcher).toBeFocused();
-
-  await productSwitcher.click();
-  await page.getByRole("option", { name: "iPhone 15 Pro", exact: true }).click();
-  await confirmation.getByRole("button", { name: "捨棄變更" }).click();
-  await expect(page.getByLabel("載入商品詳情")).toBeVisible();
-  await expect(productName).toHaveValue("iPhone 15 Pro");
 });
 
 test("reopening the same Product reads fresh detail instead of reusing the list row", async ({

@@ -122,7 +122,6 @@ export function ProductManagementPage({ search, onSearchChange }: ProductManagem
       )}
       <ProductEditSheet
         categories={categories.data ?? []}
-        products={products.data?.items ?? []}
         productId={editingProductId}
         onProductIdChange={setEditingProductId}
       />

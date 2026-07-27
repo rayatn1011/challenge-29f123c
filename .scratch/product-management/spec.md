@@ -84,10 +84,11 @@ Search、facets、price range 之間使用 AND。Invalid／stale values 由 Zod 
 - Read-only：ID、sales、created timestamp；updated timestamp 由成功 save 自動更新。
 - Product Status 使用 required single ToggleGroup：「上架」／「下架」。
 - 使用 React Hook Form + shared Zod schema；UI 與 mock API 共用 validation contract。
+- Primary image URL validation 即時更新；初始圖片 preview 立即顯示。後續輸入期間保留上一個 preview，並在停止輸入 500ms 後一次更新為新圖片或 fixed fallback；離開欄位時立即套用 pending preview。
 - Save 不 optimistic update；pending 時避免 duplicate submission並顯示 Spinner。
 - Success：reset dirty baseline、close Sheet、refresh list、Toast success。
 - Failure：保留 Sheet、entered values 與 retryable error。
-- Dirty form 在 close、Escape、overlay interaction 或切換 Product 前顯示 unsaved-change confirmation。
+- Dirty form 在 close、Escape 或 overlay interaction 前顯示 unsaved-change confirmation。
 
 ### Delete and batch behavior
 
