@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+import { getPreviewOrigin, previewScenarios } from "./preview-scenarios";
+import { updateProductThroughApi } from "./product-api-helpers";
+
 test("default Product query renders the assigned catalog in one semantic Table", async ({
   page,
 }) => {
@@ -67,8 +70,14 @@ test("mobile keeps the semantic Table with a visible horizontal-scroll affordanc
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route("https://picsum.photos/**", (route) => route.abort());
   await page.goto("/challenges/product-management");
+  await expect(page.getByRole("table", { name: "商品列表" })).toBeVisible();
+  await expect(
+    updateProductThroughApi(page, 1, {
+      primaryImageUrl: `${getPreviewOrigin(previewScenarios.explicitMock)}/__e2e__/missing-image`,
+    }),
+  ).resolves.toBe(200);
+  await page.reload();
 
   await expect(page.getByText("可左右滑動查看完整商品欄位")).toBeVisible();
   await expect(page.getByRole("table", { name: "商品列表" })).toHaveCount(1);

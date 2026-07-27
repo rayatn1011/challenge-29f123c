@@ -1,1 +1,1 @@
-export { worker } from "./browser";
+export { imagePassthroughHandler, worker } from "./browser";

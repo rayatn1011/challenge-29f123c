@@ -96,6 +96,9 @@ test("explicit mock mode starts the browser worker and renders the application",
       return (await fetch("/api/product-management/reset", { method: "POST" })).status;
     }),
   ).resolves.toBe(204);
+  await expect(page.evaluate(async () => (await fetch("/api/unhandled")).status)).resolves.toBe(
+    500,
+  );
 });
 
 test("remote mode skips the browser worker while both route shells remain available", async ({

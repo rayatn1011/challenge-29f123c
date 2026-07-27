@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { getPreviewOrigin, previewScenarios } from "./preview-scenarios";
+import { updateProductThroughApi } from "./product-api-helpers";
+
 async function resetProductCatalog(page: Page) {
   await expect(page.getByRole("table", { name: "商品列表" })).toBeVisible();
   await expect(
@@ -16,44 +19,6 @@ async function openIphoneEditSheet(page: Page) {
   await iphoneRow.getByRole("button", { name: "iPhone 15 Pro 操作" }).click();
   await page.getByRole("menuitem", { name: "編輯" }).click();
   return page.getByRole("dialog", { name: "編輯商品" });
-}
-
-async function renameProductThroughApi(page: Page, productId: number, name: string) {
-  await expect(
-    page.evaluate(
-      async ({ nextName, targetProductId }) => {
-        const detail = (await (await fetch(`/api/products/${targetProductId}`)).json()) as {
-          category: { id: number };
-          description: string;
-          images: string[];
-          lowStockThreshold: number;
-          originalPrice?: number;
-          price: number;
-          status: "active" | "inactive";
-          stock: number;
-        };
-
-        return (
-          await fetch(`/api/products/${targetProductId}`, {
-            method: "PUT",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              name: nextName,
-              description: detail.description,
-              categoryId: detail.category.id,
-              price: detail.price,
-              originalPrice: detail.originalPrice,
-              primaryImageUrl: detail.images[0],
-              stock: detail.stock,
-              lowStockThreshold: detail.lowStockThreshold,
-              status: detail.status,
-            }),
-          })
-        ).status;
-      },
-      { nextName: name, targetProductId: productId },
-    ),
-  ).resolves.toBe(200);
 }
 
 test("Edit row action reloads the latest Product and renders the complete edit Sheet", async ({
@@ -119,21 +84,15 @@ test("saving is non-optimistic, prevents duplicates, refreshes the list, and per
 });
 
 test("Image URL validation drives a live preview with a fixed fallback", async ({ page }) => {
-  await page.route("https://images.test/**", (route) =>
-    route.fulfill({
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>',
-      contentType: "image/svg+xml",
-      status: 200,
-    }),
-  );
   await page.goto("/challenges/product-management");
 
   const sheet = await openIphoneEditSheet(page);
   const imageUrl = sheet.getByRole("textbox", { name: "商品圖片網址" });
-  await imageUrl.fill("https://images.test/product.png");
+  await imageUrl.fill(`${getPreviewOrigin(previewScenarios.defaultMock)}/__e2e__/image`);
 
   const preview = sheet.getByRole("img", { name: "商品圖片預覽" });
   await expect(preview).toBeVisible();
+  await expect(preview).toHaveJSProperty("naturalWidth", 1);
   expect(await preview.boundingBox()).toMatchObject({ width: 128, height: 128 });
 
   await imageUrl.fill("ftp://example.com/product.png");
@@ -245,7 +204,9 @@ test("Sheet switches to fresh Product detail and guards dirty Product changes", 
 }) => {
   await page.goto("/challenges/product-management");
   await resetProductCatalog(page);
-  await renameProductThroughApi(page, 2, "API 中最新的 AirPods Pro");
+  await expect(
+    updateProductThroughApi(page, 2, { name: "API 中最新的 AirPods Pro" }),
+  ).resolves.toBe(200);
 
   const sheet = await openIphoneEditSheet(page);
   const productSwitcher = sheet.getByRole("combobox", { name: "切換商品" });
@@ -296,7 +257,9 @@ test("reopening the same Product reads fresh detail instead of reusing the list 
   await sheet.getByRole("button", { name: "關閉編輯商品" }).click();
   await expect(sheet).toBeHidden();
 
-  await renameProductThroughApi(page, 1, "API 中的最新商品名稱");
+  await expect(updateProductThroughApi(page, 1, { name: "API 中的最新商品名稱" })).resolves.toBe(
+    200,
+  );
 
   await openIphoneEditSheet(page);
   await expect(page.getByLabel("載入商品詳情")).toBeVisible();

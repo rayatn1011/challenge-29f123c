@@ -51,12 +51,13 @@ export async function prepareApi({ apiMode }: Environment) {
 
   // MSW initializes its browser cookie store while this module is loading.
   ensureMockRuntimeStorage();
-  const [{ createProductHandlers }, { worker }] = await Promise.all([
+  const [{ createProductHandlers }, { imagePassthroughHandler, worker }] = await Promise.all([
     import("@/pages/product-management/index.mock"),
     import("@/shared/mocks"),
   ]);
 
   worker.use(
+    imagePassthroughHandler,
     ...createProductHandlers({
       enableReset: isLocalTestRuntime(),
     }),
