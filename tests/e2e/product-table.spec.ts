@@ -13,7 +13,7 @@ test("default Product query renders the assigned catalog in one semantic Table",
 
   await expect(table).toBeVisible();
   await expect(headers).toHaveText([
-    "選取",
+    "",
     "商品",
     "分類",
     "價格",
